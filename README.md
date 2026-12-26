@@ -130,3 +130,7 @@ To run the tests (they need LibreOffice with its Python bridge, and the second o
 python tests/compare_with_python.py --remez ../Remez
 python tests/ask_through_meridian.py --meridian ../meridian
 ```
+
+## License
+
+Remez for Excel is under the [MIT License](LICENSE). The texts and cross-references keep their own terms, which the About sheet lists.
