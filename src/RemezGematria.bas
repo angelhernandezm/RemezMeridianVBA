@@ -1,5 +1,38 @@
+' ============================================================================
+' Remez for Excel
+' File: RemezGematria.bas
+' Author: Angel Hernandez (me@angelhernandezm.com)
+' Description:
+' Letter values: Hebrew gematria and Greek isopsephy. Pure arithmetic, no
+' interpretation.
+'
+' License: MIT
+' ============================================================================
+'
+' MIT License
+'
+' Copyright (c) 2026 Angel Hernandez
+'
+' Permission is hereby granted, free of charge, to any person obtaining a copy
+' of this software and associated documentation files (the "Software"), to deal
+' in the Software without restriction, including without limitation the rights
+' to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+' copies of the Software, and to permit persons to whom the Software is
+' furnished to do so, subject to the following conditions:
+'
+' The above copyright notice and this permission notice shall be included in all
+' copies or substantial portions of the Software.
+'
+' THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+' IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+' FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+' AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+' LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+' OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+' SOFTWARE.
+' ============================================================================
+
 Option Explicit
-' Letter values: Hebrew gematria and Greek isopsephy. Pure arithmetic, no interpretation.
 
 Public Type TGematria
     Hebrew As Boolean
@@ -24,8 +57,12 @@ Private Const HEBREW_PLACES As String = "1 2 3 4 5 6 7 8 9 10 11 11 12 13 13 14 
 ' From alpha (U+03B1) to omega (U+03C9)
 Private Const GREEK_VALUES As String = "1 2 3 4 5 7 8 9 10 20 30 40 50 60 70 80 100 200 200 300 400 500 600 700 800"
 
+''' <summary>
+''' Keeps only the Hebrew consonants of a text, without vowel points or accents.
+''' </summary>
+''' <param name="text">The text.</param>
+''' <returns>The consonants.</returns>
 Public Function HebrewLetters(ByVal text As String) As String
-    ' The consonants only.
     Dim i As Long, code As Long, out As String
     For i = 1 To Len(text)
         code = AscW(Mid$(text, i, 1)) And &HFFFF&
@@ -34,6 +71,11 @@ Public Function HebrewLetters(ByVal text As String) As String
     HebrewLetters = out
 End Function
 
+''' <summary>
+''' Keeps only the Greek letters of a text.
+''' </summary>
+''' <param name="text">The text, in lower case and without accents.</param>
+''' <returns>The letters that have a value.</returns>
 Private Function GreekLetters(ByVal text As String) As String
     Dim i As Long, out As String
     For i = 1 To Len(text)
@@ -42,6 +84,11 @@ Private Function GreekLetters(ByVal text As String) As String
     GreekLetters = out
 End Function
 
+''' <summary>
+''' The number that a Greek letter stands for.
+''' </summary>
+''' <param name="letter">One lower-case letter without accents.</param>
+''' <returns>The value, or 0 if it isn't a Greek letter.</returns>
 Private Function GreekValue(ByVal letter As String) As Long
     Dim code As Long
     code = AscW(letter) And &HFFFF&
@@ -54,6 +101,12 @@ Private Function GreekValue(ByVal letter As String) As Long
     End If
 End Function
 
+''' <summary>
+''' Adds up the letters of a Hebrew or Greek word or phrase. Stops with a message if there are none.
+''' </summary>
+''' <param name="text">The word or phrase. Only the first 500 characters count.</param>
+''' <returns>The sums for each word and in total and, for Hebrew, the other ways of counting and words with the same
+''' total.</returns>
 Public Function Gematria(ByVal text As String) As TGematria
     Dim out As TGematria, parts() As String, i As Long, letters As String, folded As String
     Dim words() As String, sums() As String, values() As Long
@@ -82,6 +135,12 @@ Public Function Gematria(ByVal text As String) As TGematria
     Gematria = out
 End Function
 
+''' <summary>
+''' Adds up the letters of one word and adds the word to the result.
+''' </summary>
+''' <param name="out">The result so far.</param>
+''' <param name="word">The word as it was typed.</param>
+''' <param name="letters">The word's letters, without accents.</param>
 Private Sub AddWord(ByRef out As TGematria, ByVal word As String, ByVal letters As String)
     Dim i As Long, at As Long, value As Long, total As Long, sum As String
     For i = 1 To Len(letters)
@@ -104,8 +163,11 @@ Private Sub AddWord(ByRef out As TGematria, ByVal word As String, ByVal letters 
     out.Standard = out.Standard + total
 End Sub
 
+''' <summary>
+''' Finds up to 20 Hebrew Bible words with the same total, the most used first. The sheet is already in that order.
+''' </summary>
+''' <param name="out">The result so far, with its total. The words are added to it.</param>
 Private Sub FindSameValue(ByRef out As TGematria)
-    ' Hebrew Bible words with the same total, the most used first. The sheet is already in that order.
     Dim cells As Variant, i As Long, own As String, same() As String, uses() As Long, places() As Long
     own = "|"
     For i = 1 To out.WordCount

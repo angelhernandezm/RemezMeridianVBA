@@ -1,3 +1,36 @@
+# ============================================================================
+# Remez for Excel
+# File: Install-MeridianCom.ps1
+# Author: Angel Hernandez (me@angelhernandezm.com)
+# Description:
+# Sets up Meridian's COM interface for the workbook.
+#
+# License: MIT
+# ============================================================================
+#
+# MIT License
+#
+# Copyright (c) 2026 Angel Hernandez
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+# ============================================================================
+
 <#
 Builds Meridian 1.1.0's COM interface for 64-bit Excel, registers it, and saves the settings Remez needs.
 
@@ -20,8 +53,22 @@ $ErrorActionPreference = "Stop"
 $commit = "39640d612d14eb420b6f467072241ebbcf4a0026"     # tagged v1.1.0
 $target = Join-Path $env:ProgramFiles "Meridian\com-x64"
 
+<#
+.SYNOPSIS
+Shows the title of the next step.
+.PARAMETER text
+The title.
+#>
 function Step($text) { Write-Host ""; Write-Host $text -ForegroundColor Cyan }
 
+<#
+.SYNOPSIS
+Saves an environment variable for your Windows account, and sets it in this window too.
+.PARAMETER name
+The variable's name.
+.PARAMETER value
+Its value.
+#>
 function Save-Setting($name, $value) {
     [Environment]::SetEnvironmentVariable($name, $value, "User")
     Set-Item "env:$name" $value

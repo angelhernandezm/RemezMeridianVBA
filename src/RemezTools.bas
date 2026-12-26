@@ -1,10 +1,48 @@
+' ============================================================================
+' Remez for Excel
+' File: RemezTools.bas
+' Author: Angel Hernandez (me@angelhernandezm.com)
+' Description:
+' The lookups the AI may ask for. src/tools.json describes them to it. It gives
+' the arguments as JSON and gets plain text back.
+'
+' License: MIT
+' ============================================================================
+'
+' MIT License
+'
+' Copyright (c) 2026 Angel Hernandez
+'
+' Permission is hereby granted, free of charge, to any person obtaining a copy
+' of this software and associated documentation files (the "Software"), to deal
+' in the Software without restriction, including without limitation the rights
+' to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+' copies of the Software, and to permit persons to whom the Software is
+' furnished to do so, subject to the following conditions:
+'
+' The above copyright notice and this permission notice shall be included in all
+' copies or substantial portions of the Software.
+'
+' THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+' IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+' FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+' AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+' LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+' OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+' SOFTWARE.
+' ============================================================================
+
 Option Explicit
-' The lookups the AI may ask for. src/tools.json describes them to it. It gives the arguments as JSON and gets plain text back.
 
 Private Const MOST_SHOWN As Long = 60
 
+''' <summary>
+''' Runs a lookup for the AI. A mistake in the request is an answer too: the AI reads it and tries again.
+''' </summary>
+''' <param name="name">The lookup's name, as in src/tools.json.</param>
+''' <param name="given">Its arguments, as a JSON object.</param>
+''' <returns>What was found, as plain text.</returns>
 Public Function RunTool(ByVal name As String, ByVal given As String) As String
-    ' A mistake in the request is an answer too: the AI reads it and tries again.
     On Error GoTo Wrong
     LoadData
     Select Case name
@@ -23,10 +61,20 @@ Wrong:
     RunTool = "That didn't work: " & Err.Description
 End Function
 
+''' <summary>
+''' Reads which English version a lookup is about.
+''' </summary>
+''' <param name="given">The lookup's arguments, as a JSON object.</param>
+''' <returns>The version's number. KJV if none is given.</returns>
 Private Function English(ByVal given As String) As Long
     English = EnglishVersion(JsonText(given, "version"))
 End Function
 
+''' <summary>
+''' Describes a lookup while it runs.
+''' </summary>
+''' <param name="name">The lookup's name.</param>
+''' <returns>What to show in the dialog.</returns>
 Public Function ToolStatus(ByVal name As String) As String
     Select Case name
         Case "get_passage": ToolStatus = "Reading the passage"
@@ -41,8 +89,13 @@ Public Function ToolStatus(ByVal name As String) As String
     End Select
 End Function
 
+''' <summary>
+''' Writes a lookup as one line for the History sheet, such as: get_passage: John 3:16, KJV
+''' </summary>
+''' <param name="name">The lookup's name.</param>
+''' <param name="given">Its arguments, as a JSON object.</param>
+''' <returns>The line.</returns>
 Public Function ToolNote(ByVal name As String, ByVal given As String) As String
-    ' The lookup as one line for the History sheet, such as: get_passage: John 3:16, KJV
     Dim field As Variant, text As String
     For Each field In Array("reference", "query", "words", "first", "second", "number", "text", "book", "version")
         text = JsonText(given, field)
@@ -51,8 +104,13 @@ Public Function ToolNote(ByVal name As String, ByVal given As String) As String
     ToolNote = name & ": " & ToolNote
 End Function
 
+''' <summary>
+''' Reads one value of a flat JSON object.
+''' </summary>
+''' <param name="json">The object.</param>
+''' <param name="field">The value's name.</param>
+''' <returns>The value as text. Empty if it is missing or null.</returns>
 Public Function JsonText(ByVal json As String, ByVal field As String) As String
-    ' One value of a flat JSON object, as text. Missing and null values are empty.
     Dim i As Long, key As String, value As String
     i = InStr(json, "{") + 1
     Do While i > 1 And i <= Len(json)
@@ -84,8 +142,13 @@ Public Function JsonText(ByVal json As String, ByVal field As String) As String
     Loop
 End Function
 
+''' <summary>
+''' Reads one JSON string, with its escapes.
+''' </summary>
+''' <param name="json">The JSON text.</param>
+''' <param name="i">Where the string's opening quote is. Afterwards, the place after its closing quote.</param>
+''' <returns>The string.</returns>
 Private Function JsonString(ByVal json As String, ByRef i As Long) As String
-    ' Read the string that starts at i, and leave i after its closing quote.
     Dim c As String, out As String
     i = i + 1
     Do While i <= Len(json)
@@ -110,16 +173,33 @@ Private Function JsonString(ByVal json As String, ByRef i As Long) As String
     JsonString = out
 End Function
 
+''' <summary>
+''' Writes a verse as one line.
+''' </summary>
+''' <param name="version">The version's number.</param>
+''' <param name="row">The verse's row.</param>
+''' <returns>The reference and the text.</returns>
 Private Function VerseLine(ByVal version As Long, ByVal row As Long) As String
     VerseLine = RowLabel(version, row) & ": " & Texts(version).Words(row) & vbLf
 End Function
 
+''' <summary>
+''' Answers get_passage: the verses of a passage.
+''' </summary>
+''' <param name="reference">The passage.</param>
+''' <param name="version">The version's number.</param>
+''' <returns>The text for the AI.</returns>
 Private Function PassageText(ByVal reference As String, ByVal version As Long) As String
     Dim p As TPassage
     p = Passage(reference, version)
     PassageText = Texts(version).Code & vbLf & PassageLines(p)
 End Function
 
+''' <summary>
+''' Writes the verses of a passage, 60 at most.
+''' </summary>
+''' <param name="p">The passage.</param>
+''' <returns>One line for each verse, and a note if there are more.</returns>
 Private Function PassageLines(ByRef p As TPassage) As String
     Dim i As Long, n As Long, out As String
     n = p.Count
@@ -131,6 +211,13 @@ Private Function PassageLines(ByRef p As TPassage) As String
     PassageLines = out
 End Function
 
+''' <summary>
+''' Answers search_scripture: the verses with some words.
+''' </summary>
+''' <param name="query">The words.</param>
+''' <param name="version">The version's number.</param>
+''' <param name="book">A book to stay within. Empty means all of them.</param>
+''' <returns>The text for the AI, with the 20 best matches.</returns>
 Private Function SearchText(ByVal query As String, ByVal version As Long, ByVal book As String) As String
     Dim s As TSearch, i As Long, out As String
     s = Search(query, version, book, 20)
@@ -145,6 +232,11 @@ Private Function SearchText(ByVal query As String, ByVal version As Long, ByVal 
     SearchText = out
 End Function
 
+''' <summary>
+''' Writes how many verses each book has. Books without any are left out.
+''' </summary>
+''' <param name="counts">The number of verses for each book, in the order of BookNames.</param>
+''' <returns>The books and their numbers, with commas between them.</returns>
 Public Function BookCounts(ByRef counts() As Long) As String
     Dim i As Long, out As String
     For i = 0 To BookCount - 1
@@ -153,6 +245,12 @@ Public Function BookCounts(ByRef counts() As Long) As String
     BookCounts = out
 End Function
 
+''' <summary>
+''' Answers word_pattern: where a word appears and which words keep it company.
+''' </summary>
+''' <param name="query">The word or phrase.</param>
+''' <param name="version">The version's number.</param>
+''' <returns>The text for the AI.</returns>
 Private Function PatternText(ByVal query As String, ByVal version As Long) As String
     Dim p As TPattern, i As Long, out As String
     p = WordPattern(query, version)
@@ -166,6 +264,11 @@ Private Function PatternText(ByVal query As String, ByVal version As Long) As St
     PatternText = out & vbLf
 End Function
 
+''' <summary>
+''' Answers compare_versions: a passage in every version that has it, up to 40 verses each.
+''' </summary>
+''' <param name="reference">The passage.</param>
+''' <returns>The text for the AI.</returns>
 Private Function VersionsText(ByVal reference As String) As String
     Dim version As Long, out As String, r As TRef, p As TPassage
     r = ParseRef(reference)
@@ -180,6 +283,13 @@ Private Function VersionsText(ByVal reference As String) As String
     VersionsText = out
 End Function
 
+''' <summary>
+''' Answers compare_passages: two passages and the less common words they share.
+''' </summary>
+''' <param name="first">One passage.</param>
+''' <param name="second">The other passage.</param>
+''' <param name="version">The version's number.</param>
+''' <returns>The text for the AI.</returns>
 Private Function PassagesText(ByVal first As String, ByVal second As String, ByVal version As Long) As String
     Dim a As TPassage, b As TPassage, s As TShared, i As Long, out As String
     a = Passage(first, version)
@@ -192,6 +302,12 @@ Private Function PassagesText(ByVal first As String, ByVal second As String, ByV
     PassagesText = out & vbLf & PassageLines(a) & vbLf & PassageLines(b)
 End Function
 
+''' <summary>
+''' Answers look_up_number: a number's meaning and the first 20 verses that state it.
+''' </summary>
+''' <param name="value">The number.</param>
+''' <param name="version">The version's number.</param>
+''' <returns>The text for the AI.</returns>
 Private Function NumberText(ByVal value As String, ByVal version As Long) As String
     Dim n As TNumber, i As Long, out As String
     n = LookUpNumber(value, version)
@@ -211,6 +327,11 @@ Private Function NumberText(ByVal value As String, ByVal version As Long) As Str
     NumberText = out
 End Function
 
+''' <summary>
+''' Answers gematria: the sum of a word's letters.
+''' </summary>
+''' <param name="word">The Hebrew or Greek word or phrase.</param>
+''' <returns>The text for the AI.</returns>
 Private Function GematriaText(ByVal word As String) As String
     Dim g As TGematria, i As Long, out As String
     g = Gematria(word)
@@ -229,6 +350,12 @@ Private Function GematriaText(ByVal word As String) As String
     GematriaText = out
 End Function
 
+''' <summary>
+''' Answers cross_references: up to 15 passages that readers link to this one.
+''' </summary>
+''' <param name="reference">The passage.</param>
+''' <param name="version">The version's number.</param>
+''' <returns>The text for the AI.</returns>
 Private Function LinksText(ByVal reference As String, ByVal version As Long) As String
     Dim k As TLinks, i As Long, out As String
     k = CrossReferences(reference, version, 15)

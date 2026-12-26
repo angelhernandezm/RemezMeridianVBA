@@ -1,3 +1,36 @@
+# ============================================================================
+# Remez for Excel
+# File: compare_with_python.py
+# Author: Angel Hernandez (me@angelhernandezm.com)
+# Description:
+# Tests that every lookup gives the same result as the Python Remez.
+#
+# License: MIT
+# ============================================================================
+#
+# MIT License
+#
+# Copyright (c) 2026 Angel Hernandez
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+# ============================================================================
+
 """Run the workbook's VBA in LibreOffice and compare every lookup with the Python Remez.
 
     python tests/compare_with_python.py --remez ../Remez
@@ -43,6 +76,12 @@ SEARCHES = [("search", '"living water"', "", "KJV"), ("search", "Nebuchadnezzar"
 # What the Python Remez says --------------------------------------------------------------------
 
 def expected(remez, target):
+    """Run every case through the Python Remez and save the results, written as Bench.bas writes them.
+
+    Args:
+        remez: The checkout of the Python Remez.
+        target: The JSON file to write.
+    """
     sys.path.insert(0, str(remez))
     from remez.build import build
     from remez.library import Library
@@ -52,12 +91,40 @@ def expected(remez, target):
         library = Library(Path(folder) / "remez.db")
 
         def books(rows):
+            """Write how many verses each book has.
+
+            Args:
+                rows: The books, as the Python Remez lists them.
+
+            Returns:
+                The books and their numbers, with commas between them.
+            """
             return ", ".join(f"{b['book']} {b['verses']}" for b in rows)
 
         def runs(line, code):
+            """Find the words that only one version has.
+
+            Args:
+                line: A verse, as compare_versions gives it.
+                code: The version's code.
+
+            Returns:
+                The words, with slashes between the runs.
+            """
             return " / ".join(r["text"] for r in line["texts"][code] if r["differs"])
 
         def one(kind, a, b, code):
+            """Run one case.
+
+            Args:
+                kind: Which lookup, such as passage or search.
+                a: Its first input.
+                b: Its second input, or nothing.
+                code: The version's code.
+
+            Returns:
+                The parts of the result with bars between them.
+            """
             if kind == "ref":
                 r = parse(a)
                 return f"{r.book}|{r.chapter * 1000 + r.verse}|{r.end_chapter * 1000 + r.end_verse}"
@@ -101,7 +168,15 @@ def expected(remez, target):
 
 @contextmanager
 def open_workbook(port, workbook):
-    """Open the workbook in LibreOffice with the test module in it. Gives a function that finds one of that module's functions."""
+    """Open the workbook in LibreOffice with the test module in it, and close both afterwards.
+
+    Args:
+        port: A free port for talking to LibreOffice.
+        workbook: The workbook. A copy of it is opened.
+
+    Yields:
+        A function that finds one of the test module's functions by its name.
+    """
     import uno
     from com.sun.star.beans import PropertyValue
 
@@ -135,13 +210,30 @@ def open_workbook(port, workbook):
 
 
 def actual(cases, port, workbook):
+    """Run cases through the workbook's VBA.
+
+    Args:
+        cases: The cases to run.
+        port: A free port for talking to LibreOffice.
+        workbook: The workbook.
+
+    Returns:
+        The results, in the order of the cases.
+    """
     with open_workbook(port, workbook) as function:
         bench = function("Bench")
         return [bench.invoke(case, (), ())[0] for case in cases]
 
 
 def without_dialog(folder):
-    """A copy that doesn't open the dialog by itself, which LibreOffice can't show."""
+    """Make a copy of the workbook that doesn't open the dialog by itself, which LibreOffice can't show.
+
+    Args:
+        folder: Where to put the copy.
+
+    Returns:
+        The copy's path.
+    """
     sys.path.insert(0, str(ROOT / "tools"))
     import vba_project
     copy = Path(folder) / "test.xlsm"
@@ -154,6 +246,11 @@ def without_dialog(folder):
 
 
 def main():
+    """Compare the workbook with the Python Remez and print what differs.
+
+    Returns:
+        The exit code: 0 if every result is the same, or else 1.
+    """
     options = argparse.ArgumentParser()
     options.add_argument("--remez", type=Path, required=True)
     options.add_argument("--remez-python", default=sys.executable)

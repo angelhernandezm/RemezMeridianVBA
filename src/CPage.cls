@@ -1,5 +1,37 @@
-Option Explicit
+' ============================================================================
+' Remez for Excel
+' File: CPage.cls
+' Author: Angel Hernandez (me@angelhernandezm.com)
+' Description:
 ' Draws one tab of the dialog, from top to bottom, inside a scrolling frame.
+'
+' License: MIT
+' ============================================================================
+'
+' MIT License
+'
+' Copyright (c) 2026 Angel Hernandez
+'
+' Permission is hereby granted, free of charge, to any person obtaining a copy
+' of this software and associated documentation files (the "Software"), to deal
+' in the Software without restriction, including without limitation the rights
+' to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+' copies of the Software, and to permit persons to whom the Software is
+' furnished to do so, subject to the following conditions:
+'
+' The above copyright notice and this permission notice shall be included in all
+' copies or substantial portions of the Software.
+'
+' THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+' IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+' FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+' AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+' LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+' OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+' SOFTWARE.
+' ============================================================================
+
+Option Explicit
 
 Private Const INK As Long = &H33211B
 Private Const SOFT As Long = &H7A635A
@@ -19,16 +51,27 @@ Private mLinks As Collection
 Private mY As Single
 Private mWidth As Single
 
+''' <summary>
+''' Starts drawing in a frame, after emptying it.
+''' </summary>
+''' <param name="box">The frame to draw in.</param>
 Public Sub Attach(ByVal box As Object)
     Set mBox = box
     mWidth = box.Width - 2 * MARGIN - 18
     Clear
 End Sub
 
+''' <summary>
+''' Where the next part of the page will be drawn.
+''' </summary>
+''' <returns>The distance from the top of the page, in points.</returns>
 Public Property Get Bottom() As Single
     Bottom = mY
 End Property
 
+''' <summary>
+''' Removes everything from the page and goes back to its top.
+''' </summary>
 Public Sub Clear()
     Set mLinks = New Collection
     Do While mBox.Controls.Count > 0
@@ -38,14 +81,21 @@ Public Sub Clear()
     mBox.ScrollTop = 0
 End Sub
 
+''' <summary>
+''' Makes room for everything drawn so far, then shows the given place.
+''' </summary>
+''' <param name="y">The place to show at the top, in points. It is kept within the page.</param>
 Public Sub ScrollTo(ByVal y As Single)
-    ' Make room for everything drawn so far, then show the given place.
     mBox.ScrollHeight = mY + 20
     If y > mY + 20 - mBox.InsideHeight Then y = mY + 20 - mBox.InsideHeight
     If y < 0 Then y = 0
     mBox.ScrollTop = y
 End Sub
 
+''' <summary>
+''' Scrolls the page up or down.
+''' </summary>
+''' <param name="distance">How far to scroll, in points. Negative goes up.</param>
 Public Sub Move(ByVal distance As Single)
     Dim y As Single
     y = mBox.ScrollTop + distance
@@ -54,23 +104,40 @@ End Sub
 
 ' The parts of a page ---------------------------------------------------------------
 
+''' <summary>
+''' Draws a heading.
+''' </summary>
+''' <param name="text">The heading.</param>
 Public Sub Heading(ByVal text As String)
     mY = mY + 6
     Place text, MARGIN, mWidth, UI_FONT, 13, INK, True
     mY = mY + 4
 End Sub
 
+''' <summary>
+''' Draws a heading of a lower level.
+''' </summary>
+''' <param name="text">The heading.</param>
 Public Sub SmallHeading(ByVal text As String)
     mY = mY + 4
     Place text, MARGIN, mWidth, UI_FONT, 10.5, INK, True
     mY = mY + 2
 End Sub
 
+''' <summary>
+''' Draws a paragraph.
+''' </summary>
+''' <param name="text">The paragraph.</param>
 Public Sub Para(ByVal text As String)
     Place text, MARGIN, mWidth, UI_FONT, 10.5, INK, False
     mY = mY + 7
 End Sub
 
+''' <summary>
+''' Draws one item of a list.
+''' </summary>
+''' <param name="text">The item.</param>
+''' <param name="sign">What stands before it: a bullet, or a number with a period.</param>
 Public Sub Bullet(ByVal text As String, ByVal sign As String)
     Dim top As Single
     top = mY
@@ -80,18 +147,29 @@ Public Sub Bullet(ByVal text As String, ByVal sign As String)
     mY = mY + 3
 End Sub
 
+''' <summary>
+''' Draws a note in small grey letters.
+''' </summary>
+''' <param name="text">The note.</param>
 Public Sub Fine(ByVal text As String)
     Place text, MARGIN, mWidth, UI_FONT, 9, SOFT, False
     mY = mY + 6
 End Sub
 
+''' <summary>
+''' Draws a message about something that went wrong, in red.
+''' </summary>
+''' <param name="text">The message.</param>
 Public Sub Problem(ByVal text As String)
     Place text, MARGIN, mWidth, UI_FONT, 10.5, BAD, False
     mY = mY + 7
 End Sub
 
+''' <summary>
+''' Draws what the person asked, in a tinted box on the right.
+''' </summary>
+''' <param name="text">The question.</param>
 Public Sub Bubble(ByVal text As String)
-    ' What the person asked: a tinted box on the right.
     Dim back As Object, words As Object, wide As Single, top As Single
     wide = mWidth * 0.8
     Set back = NewLabel("", MARGIN + mWidth - wide, mY, wide, 10)
@@ -105,12 +183,24 @@ Public Sub Bubble(ByVal text As String)
     mY = mY + 9
 End Sub
 
+''' <summary>
+''' Draws a verse in a white box as wide as the page.
+''' </summary>
+''' <param name="text">The verse.</param>
+''' <param name="cite">Its reference, shown below it. Empty leaves it out.</param>
+''' <param name="isHebrew">True to use the larger Hebrew letters.</param>
 Public Sub VerseCard(ByVal text As String, ByVal cite As String, ByVal isHebrew As Boolean)
     mY = Card(text, cite, isHebrew, MARGIN, mWidth, mY) + 8
 End Sub
 
+''' <summary>
+''' Draws the same verse in several versions, side by side.
+''' </summary>
+''' <param name="passages">The verse in each version, from 1.</param>
+''' <param name="cites">The reference to show below each.</param>
+''' <param name="hebrew">Which ones are in Hebrew.</param>
+''' <param name="n">How many versions there are.</param>
 Public Sub VerseColumns(ByRef passages() As String, ByRef cites() As String, ByRef hebrew() As Boolean, ByVal n As Long)
-    ' The same verse in several versions, side by side.
     Dim i As Long, wide As Single, top As Single, low As Single, y As Single
     wide = (mWidth - (n - 1) * 8) / n
     top = mY
@@ -121,9 +211,18 @@ Public Sub VerseColumns(ByRef passages() As String, ByRef cites() As String, ByR
     mY = low + 8
 End Sub
 
+''' <summary>
+''' Draws a bordered white box with a verse and its reference.
+''' </summary>
+''' <param name="text">The verse.</param>
+''' <param name="cite">Its reference. Empty leaves it out.</param>
+''' <param name="isHebrew">True to use the larger Hebrew letters.</param>
+''' <param name="x">The box's left edge, in points.</param>
+''' <param name="wide">The box's width, in points.</param>
+''' <param name="top">The box's top edge, in points.</param>
+''' <returns>Where the box ends, in points from the top of the page.</returns>
 Private Function Card(ByVal text As String, ByVal cite As String, ByVal isHebrew As Boolean, _
                       ByVal x As Single, ByVal wide As Single, ByVal top As Single) As Single
-    ' A bordered white box with a verse and its reference. Returns where it ends.
     Dim back As Object
     Set back = NewLabel("", x, top, wide, 10)
     back.BackStyle = 1
@@ -143,6 +242,10 @@ Private Function Card(ByVal text As String, ByVal cite As String, ByVal isHebrew
     Card = mY
 End Function
 
+''' <summary>
+''' Draws a line of text on a yellow background.
+''' </summary>
+''' <param name="text">The text.</param>
 Public Sub Highlight(ByVal text As String)
     Dim words As Object
     Set words = Place(text, MARGIN, mWidth, UI_FONT, 9.5, INK, False)
@@ -151,8 +254,11 @@ Public Sub Highlight(ByVal text As String)
     mY = mY + 10
 End Sub
 
+''' <summary>
+''' Draws how many verses each book has, as a bar chart. Books without any are left out.
+''' </summary>
+''' <param name="counts">The number of verses for each book, in the order of BookNames.</param>
 Public Sub Bars(ByRef counts() As Long)
-    ' Verses in each book, as a bar chart.
     Dim i As Long, most As Long, bar As Object, longest As Single
     For i = LBound(counts) To UBound(counts)
         If counts(i) > most Then most = counts(i)
@@ -171,8 +277,14 @@ Public Sub Bars(ByRef counts() As Long)
     mY = mY + 8
 End Sub
 
+''' <summary>
+''' Draws words in small boxes, in as many rows as they need.
+''' </summary>
+''' <param name="words">The words, from 1.</param>
+''' <param name="n">How many words there are.</param>
+''' <param name="action">What a click on a word does. Empty if they can't be clicked.</param>
+''' <param name="hints">One tooltip for each word, with bars between them.</param>
 Public Sub Chips(ByRef words() As String, ByVal n As Long, ByVal action As String, ByVal hints As String)
-    ' Small boxes in rows. With an action they can be clicked. hints holds one tooltip for each, with bars between.
     Dim i As Long, chip As Object, x As Single, wide As Single, tips() As String
     tips = Split(hints & String$(n, "|"), "|")
     x = MARGIN
@@ -191,8 +303,13 @@ Public Sub Chips(ByRef words() As String, ByVal n As Long, ByVal action As Strin
     mY = mY + 28
 End Sub
 
+''' <summary>
+''' Draws a wide white button.
+''' </summary>
+''' <param name="text">The button's text.</param>
+''' <param name="action">What a click does.</param>
+''' <param name="value">What the action needs.</param>
 Public Sub Example(ByVal text As String, ByVal action As String, ByVal value As String)
-    ' A wide white button.
     Dim back As Object, words As Object, top As Single
     top = mY
     Set back = NewLabel("", MARGIN, top, mWidth, 10)
@@ -209,6 +326,12 @@ Public Sub Example(ByVal text As String, ByVal action As String, ByVal value As 
     mY = mY + 7
 End Sub
 
+''' <summary>
+''' Draws an underlined link.
+''' </summary>
+''' <param name="text">The link's text.</param>
+''' <param name="action">What a click does.</param>
+''' <param name="value">What the action needs.</param>
 Public Sub TextLink(ByVal text As String, ByVal action As String, ByVal value As String)
     Dim words As Object
     mY = mY + 4
@@ -220,8 +343,12 @@ End Sub
 
 ' An answer from the AI ----------------------------------------------------------------
 
+''' <summary>
+''' Draws an answer from the AI: headings, lists and paragraphs, with each marker such as [[KJV|John 3:16]] replaced
+''' by the stored verse.
+''' </summary>
+''' <param name="text">The answer, as the AI wrote it.</param>
 Public Sub Answer(ByVal text As String)
-    ' Headings, lists and paragraphs, with each [[KJV|John 3:16]] replaced by the stored verse.
     Dim at As Long, start As Long, finish As Long, marker As String, parts() As String
     text = Replace(text, vbCr, "")
     at = 1
@@ -243,8 +370,13 @@ Public Sub Answer(ByVal text As String)
     Prose Mid$(text, at)
 End Sub
 
+''' <summary>
+''' Draws a passage that the AI pointed to. Scripture is always read from the workbook, never from what the AI
+''' wrote.
+''' </summary>
+''' <param name="version">The version's code: KJV, ETH or WLC.</param>
+''' <param name="reference">The passage, such as John 3:16.</param>
 Public Sub StoredVerse(ByVal version As String, ByVal reference As String)
-    ' Scripture is always read from the workbook, never from what the AI wrote.
     Dim p As TPassage
     On Error GoTo Missing
     p = Passage(reference, VersionOf(version))
@@ -254,6 +386,13 @@ Missing:
     Problem reference & " could not be found in the stored " & version & " text."
 End Sub
 
+''' <summary>
+''' Draws a passage in one box, with verse numbers if it has more than one verse.
+''' </summary>
+''' <param name="version">The version's number.</param>
+''' <param name="firstRow">The row of its first verse.</param>
+''' <param name="count">How many verses it has.</param>
+''' <param name="shortened">True if verses were left out, which the box then says.</param>
 Public Sub PassageCard(ByVal version As Long, ByVal firstRow As Long, ByVal count As Long, ByVal shortened As Boolean)
     Dim i As Long, text As String, dot As String
     dot = " " & ChrW(183) & " "
@@ -264,6 +403,10 @@ Public Sub PassageCard(ByVal version As Long, ByVal firstRow As Long, ByVal coun
     VerseCard text, PassageLabel(version, firstRow, count) & dot & Texts(version).Title & IIf(shortened, dot & "shortened", ""), version = WLC
 End Sub
 
+''' <summary>
+''' Draws the part of an answer that lies between two verses. It knows Markdown's headings, lists and quotes.
+''' </summary>
+''' <param name="text">The text, with a line break after each line.</param>
 Private Sub Prose(ByVal text As String)
     Dim line As Variant, held As String, clean As String, digits As Long
     For Each line In Split(text & vbLf, vbLf)
@@ -291,6 +434,10 @@ Private Sub Prose(ByVal text As String)
     FlushProse held
 End Sub
 
+''' <summary>
+''' Draws the lines collected so far as one paragraph, or as a small heading if all of it is bold.
+''' </summary>
+''' <param name="held">The lines collected so far. Empty afterwards.</param>
 Private Sub FlushProse(ByRef held As String)
     If held = "" Then Exit Sub
     If Left$(held, 2) = "**" And InStr(3, held, "**") = Len(held) - 1 Then
@@ -301,13 +448,22 @@ Private Sub FlushProse(ByRef held As String)
     held = ""
 End Sub
 
+''' <summary>
+''' Tells whether a line belongs to a numbered list, such as "1. " or "12) ".
+''' </summary>
+''' <param name="text">The line.</param>
+''' <returns>How many digits its number has, or 0 if it isn't a numbered item.</returns>
 Private Function NumberedItem(ByVal text As String) As Long
     If text Like "#[.)] *" Then NumberedItem = 1
     If text Like "##[.)] *" Then NumberedItem = 2
 End Function
 
+''' <summary>
+''' Drops the marks for bold and italic, because a label has only one style.
+''' </summary>
+''' <param name="text">The text with its marks.</param>
+''' <returns>The text without them.</returns>
 Private Function Unmarked(ByVal text As String) As String
-    ' A label has one style, so bold and italic marks are dropped.
     Dim i As Long, letter As String, out As String
     text = Replace(text, "**", "")
     For i = 1 To Len(text)
@@ -323,6 +479,15 @@ End Function
 
 ' Drawing -------------------------------------------------------------------------------
 
+''' <summary>
+''' Adds a transparent label to the page.
+''' </summary>
+''' <param name="text">The label's text.</param>
+''' <param name="x">The left edge, in points.</param>
+''' <param name="y">The top edge, in points.</param>
+''' <param name="wide">The width, in points.</param>
+''' <param name="high">The height, in points.</param>
+''' <returns>The label.</returns>
 Private Function NewLabel(ByVal text As String, ByVal x As Single, ByVal y As Single, ByVal wide As Single, ByVal high As Single) As Object
     Dim label As Object
     Set label = mBox.Controls.Add("Forms.Label.1")
@@ -335,9 +500,18 @@ Private Function NewLabel(ByVal text As String, ByVal x As Single, ByVal y As Si
     Set NewLabel = label
 End Function
 
+''' <summary>
+''' Draws one line of text at a fixed place.
+''' </summary>
+''' <param name="text">The text.</param>
+''' <param name="x">The left edge, in points.</param>
+''' <param name="y">The top edge, in points.</param>
+''' <param name="wide">The width, in points.</param>
+''' <param name="size">The size of the letters, in points.</param>
+''' <param name="color">The color of the letters.</param>
+''' <returns>The label.</returns>
 Private Function Simple(ByVal text As String, ByVal x As Single, ByVal y As Single, ByVal wide As Single, _
                         ByVal size As Single, ByVal color As Long) As Object
-    ' One line of text at a fixed place.
     Dim label As Object
     Set label = NewLabel(text, x, y, wide, size * 1.5)
     label.WordWrap = False
@@ -345,9 +519,19 @@ Private Function Simple(ByVal text As String, ByVal x As Single, ByVal y As Sing
     Set Simple = label
 End Function
 
+''' <summary>
+''' Draws wrapped text at the current place, as tall as it needs to be, and moves the current place below it.
+''' </summary>
+''' <param name="text">The text. Hebrew is set from right to left.</param>
+''' <param name="x">The left edge, in points.</param>
+''' <param name="wide">The width, in points.</param>
+''' <param name="fontName">The font for text that isn't Hebrew.</param>
+''' <param name="size">The size of the letters, in points.</param>
+''' <param name="color">The color of the letters.</param>
+''' <param name="bold">True for bold letters.</param>
+''' <returns>The label.</returns>
 Private Function Place(ByVal text As String, ByVal x As Single, ByVal wide As Single, ByVal fontName As String, _
                        ByVal size As Single, ByVal color As Long, ByVal bold As Boolean) As Object
-    ' Wrapped text at the current place, as tall as it needs to be. Moves the current place below it.
     Dim label As Object, high As Single, least As Single
     Set label = NewLabel("", x, mY, wide, 12)
     StyleLabel label, FontFor(text, fontName), size, color, bold
@@ -368,6 +552,14 @@ Private Function Place(ByVal text As String, ByVal x As Single, ByVal wide As Si
     Set Place = label
 End Function
 
+''' <summary>
+''' Sets a label's font and color.
+''' </summary>
+''' <param name="label">The label.</param>
+''' <param name="fontName">The font.</param>
+''' <param name="size">The size of the letters, in points.</param>
+''' <param name="color">The color of the letters.</param>
+''' <param name="bold">True for bold letters.</param>
 Private Sub StyleLabel(ByVal label As Object, ByVal fontName As String, ByVal size As Single, ByVal color As Long, ByVal bold As Boolean)
     label.Font.Name = fontName
     label.Font.Size = size
@@ -375,8 +567,12 @@ Private Sub StyleLabel(ByVal label As Object, ByVal fontName As String, ByVal si
     label.ForeColor = color
 End Sub
 
+''' <summary>
+''' Measures a word with a label that is thrown away afterwards.
+''' </summary>
+''' <param name="text">The word.</param>
+''' <returns>The width it needs, in points.</returns>
 Private Function TextWidth(ByVal text As String) As Single
-    ' Measured with a label that is thrown away afterwards.
     Dim label As Object
     Set label = Simple(text, 0, 0, 400, 9.5, INK)
     label.AutoSize = True
@@ -385,13 +581,23 @@ Private Function TextWidth(ByVal text As String) As Single
     mBox.Controls.Remove label.Name
 End Function
 
+''' <summary>
+''' Chooses the font for a text.
+''' </summary>
+''' <param name="text">The text.</param>
+''' <param name="usual">The font for text that isn't Hebrew.</param>
+''' <returns>The Hebrew font for Hebrew, or else the usual one.</returns>
 Private Function FontFor(ByVal text As String, ByVal usual As String) As String
     FontFor = usual
     If IsRightToLeft(text) Then FontFor = HEBREW_FONT
 End Function
 
+''' <summary>
+''' Tells whether a text runs from right to left. The first letter decides, as in a browser.
+''' </summary>
+''' <param name="text">The text.</param>
+''' <returns>True for Hebrew.</returns>
 Private Function IsRightToLeft(ByVal text As String) As Boolean
-    ' Decided by the first letter, as a browser does.
     Dim i As Long, code As Long
     For i = 1 To Len(text)
         code = AscW(Mid$(text, i, 1)) And &HFFFF&
@@ -400,6 +606,12 @@ Private Function IsRightToLeft(ByVal text As String) As Boolean
     Next i
 End Function
 
+''' <summary>
+''' Makes a label clickable, and keeps the link for as long as the page is shown.
+''' </summary>
+''' <param name="label">The label.</param>
+''' <param name="action">What a click does.</param>
+''' <param name="value">What the action needs.</param>
 Private Sub Clickable(ByVal label As Object, ByVal action As String, ByVal value As String)
     Dim link As CLink
     Set link = New CLink

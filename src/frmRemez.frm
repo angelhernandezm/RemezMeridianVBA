@@ -1,5 +1,38 @@
+' ============================================================================
+' Remez for Excel
+' File: frmRemez.frm
+' Author: Angel Hernandez (me@angelhernandezm.com)
+' Description:
+' The Remez dialog. It is laid out like the web page: tabs along the top, a
+' form, and the results below.
+'
+' License: MIT
+' ============================================================================
+'
+' MIT License
+'
+' Copyright (c) 2026 Angel Hernandez
+'
+' Permission is hereby granted, free of charge, to any person obtaining a copy
+' of this software and associated documentation files (the "Software"), to deal
+' in the Software without restriction, including without limitation the rights
+' to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+' copies of the Software, and to permit persons to whom the Software is
+' furnished to do so, subject to the following conditions:
+'
+' The above copyright notice and this permission notice shall be included in all
+' copies or substantial portions of the Software.
+'
+' THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+' IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+' FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+' AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+' LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+' OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+' SOFTWARE.
+' ============================================================================
+
 Option Explicit
-' The Remez dialog. It is laid out like the web page: tabs along the top, a form, and the results below.
 
 Private Const PAGE_COLOR As Long = &HFBF8F7
 Private Const WHITE As Long = &HFFFFFF
@@ -46,6 +79,9 @@ Private mReopening As Boolean            ' a lookup from the history is not writ
 
 ' Building the window ------------------------------------------------------------------
 
+''' <summary>
+''' Builds the window when it opens for the first time, and shows the Ask tab.
+''' </summary>
 Private Sub UserForm_Initialize()
     Dim i As Long
     LoadData
@@ -63,12 +99,22 @@ Private Sub UserForm_Initialize()
     ShowTab 0
 End Sub
 
+''' <summary>
+''' Keeps a number within limits.
+''' </summary>
+''' <param name="value">The number.</param>
+''' <param name="least">The lowest it may be.</param>
+''' <param name="most">The highest it may be.</param>
+''' <returns>The number, or the limit it went past.</returns>
 Private Function Between(ByVal value As Double, ByVal least As Double, ByVal most As Double) As Double
     Between = value
     If value < least Then Between = least
     If value > most Then Between = most
 End Function
 
+''' <summary>
+''' Draws the name and the tabs along the top.
+''' </summary>
 Private Sub BuildHeader()
     Dim back As Object, i As Long, x As Single, names() As String, keys() As String, wide As Variant
     names = Split(TAB_NAMES, "|")
@@ -98,6 +144,9 @@ Private Sub BuildHeader()
     Next i
 End Sub
 
+''' <summary>
+''' Draws the title, boxes, version list and buttons that the four study tabs share.
+''' </summary>
 Private Sub BuildForm()
     Set mTitle = AddLabel("", EDGE, 48, Me.InsideWidth - 2 * EDGE, 24, 16, INK)
     mTitle.Font.Bold = True
@@ -124,6 +173,11 @@ Private Sub BuildForm()
     AddButton 2, "gematria"
 End Sub
 
+''' <summary>
+''' Adds a blue button, made of a box and a caption.
+''' </summary>
+''' <param name="i">The button's number: 1 for the main one, 2 for Calculate.</param>
+''' <param name="action">What a click does.</param>
 Private Sub AddButton(ByVal i As Long, ByVal action As String)
     Set mGo(i) = AddLabel("", 0, 113, 76, 24, 10, WHITE)
     mGo(i).BackStyle = 1
@@ -135,6 +189,11 @@ Private Sub AddButton(ByVal i As Long, ByVal action As String)
     MakeLink mGoText(i), action, ""
 End Sub
 
+''' <summary>
+''' Adds a text box in the dialog's style.
+''' </summary>
+''' <param name="title">The box's name.</param>
+''' <returns>The box.</returns>
 Private Function AddBox(ByVal title As String) As Object
     Dim box As Object
     Set box = Me.Controls.Add("Forms.TextBox.1", title)
@@ -149,6 +208,10 @@ Private Function AddBox(ByVal title As String) As Object
     Set AddBox = box
 End Function
 
+''' <summary>
+''' Adds the scrolling page below a tab.
+''' </summary>
+''' <param name="i">The tab's number, from 0.</param>
 Private Sub BuildPage(ByVal i As Long)
     Dim box As Object
     Set box = Me.Controls.Add("Forms.Frame.1", "fraPage" & i)
@@ -167,6 +230,9 @@ Private Sub BuildPage(ByVal i As Long)
     mPages(i).Attach box
 End Sub
 
+''' <summary>
+''' Draws the question box, the Ask button, the status line and the link for a new chat.
+''' </summary>
 Private Sub BuildAskBox()
     Dim y As Single
     y = Me.InsideHeight - FOOTER_HEIGHT - 50
@@ -193,6 +259,17 @@ Private Sub BuildAskBox()
     MakeLink mNewChat, "new", ""
 End Sub
 
+''' <summary>
+''' Adds a transparent label to the window.
+''' </summary>
+''' <param name="text">The label's text.</param>
+''' <param name="x">The left edge, in points.</param>
+''' <param name="y">The top edge, in points.</param>
+''' <param name="wide">The width, in points.</param>
+''' <param name="high">The height, in points.</param>
+''' <param name="size">The size of the letters, in points.</param>
+''' <param name="color">The color of the letters.</param>
+''' <returns>The label.</returns>
 Private Function AddLabel(ByVal text As String, ByVal x As Single, ByVal y As Single, ByVal wide As Single, ByVal high As Single, _
                           ByVal size As Single, ByVal color As Long) As Object
     Dim label As Object
@@ -209,6 +286,12 @@ Private Function AddLabel(ByVal text As String, ByVal x As Single, ByVal y As Si
     Set AddLabel = label
 End Function
 
+''' <summary>
+''' Makes a label clickable, for as long as the window exists.
+''' </summary>
+''' <param name="label">The label.</param>
+''' <param name="action">What a click does.</param>
+''' <param name="value">What the action needs.</param>
 Private Sub MakeLink(ByVal label As Object, ByVal action As String, ByVal value As String)
     Dim link As CLink
     Set link = New CLink
@@ -218,6 +301,10 @@ End Sub
 
 ' Tabs ---------------------------------------------------------------------------------------
 
+''' <summary>
+''' Shows a tab with what was last typed in it, and hides the others.
+''' </summary>
+''' <param name="i">The tab's number, from 0.</param>
 Private Sub ShowTab(ByVal i As Long)
     Dim k As Long, tool As Boolean
     mTyped(mCurrent, 1) = txtFirst.Text
@@ -258,8 +345,15 @@ Private Sub ShowTab(ByVal i As Long)
     If tool Then txtFirst.SetFocus
 End Sub
 
+''' <summary>
+''' Names the current tab's boxes and buttons, and places them from left to right.
+''' </summary>
+''' <param name="title">The tab's title.</param>
+''' <param name="lead">The line below the title.</param>
+''' <param name="first">The caption of the first box.</param>
+''' <param name="second">The caption of the second box. Empty if there is none.</param>
+''' <param name="button">The caption of the main button.</param>
 Private Sub Arrange(ByVal title As String, ByVal lead As String, ByVal first As String, ByVal second As String, ByVal button As String)
-    ' Place the boxes and buttons that the current tab uses, from left to right.
     Dim x As Single, wide As Single
     mTitle.Caption = title
     mLead.Caption = lead
@@ -281,6 +375,14 @@ Private Sub Arrange(ByVal title As String, ByVal lead As String, ByVal first As 
     End If
 End Sub
 
+''' <summary>
+''' Places a box and its caption.
+''' </summary>
+''' <param name="box">The text box or list.</param>
+''' <param name="caption">The label above it.</param>
+''' <param name="x">The left edge, in points.</param>
+''' <param name="wide">The width, in points.</param>
+''' <returns>Where the next box can start, in points.</returns>
 Private Function PlaceBox(ByVal box As Object, ByVal caption As Object, ByVal x As Single, ByVal wide As Single) As Single
     box.Left = x
     box.Width = wide
@@ -291,6 +393,12 @@ End Function
 
 ' What the buttons and links do ----------------------------------------------------------------
 
+''' <summary>
+''' Does what a button or link stands for. While the AI is answering, only the Ask button works, and it stops the
+''' question.
+''' </summary>
+''' <param name="action">The action's name, such as tab, ask or go.</param>
+''' <param name="value">What the action needs, such as a tab's name or a history row.</param>
 Public Sub Act(ByVal action As String, ByVal value As String)
     If mBusy Then
         If action = "ask" Then
@@ -312,6 +420,11 @@ Public Sub Act(ByVal action As String, ByVal value As String)
     End Select
 End Sub
 
+''' <summary>
+''' Finds a tab by its name in links.
+''' </summary>
+''' <param name="key">The name, such as compare or links.</param>
+''' <returns>The tab's number. 0, the Ask tab, if there is no such name.</returns>
 Private Function TabNumber(ByVal key As String) As Long
     Dim i As Long, keys() As String
     keys = Split(TAB_KEYS, "|")
@@ -320,11 +433,19 @@ Private Function TabNumber(ByVal key As String) As Long
     Next i
 End Function
 
+''' <summary>
+''' Shows a message in the line at the bottom.
+''' </summary>
+''' <param name="message">The message.</param>
 Public Sub ShowStatus(ByVal message As String)
     mStatus.Caption = message
     Me.Repaint
 End Sub
 
+''' <summary>
+''' Turns the Ask button into Stop while the AI is answering, and back.
+''' </summary>
+''' <param name="busy">True while the AI is answering.</param>
 Private Sub SetBusy(ByVal busy As Boolean)
     mBusy = busy
     mAskText.Caption = IIf(busy, "Stop", "Ask")
@@ -333,6 +454,9 @@ End Sub
 
 ' Asking -------------------------------------------------------------------------------------------
 
+''' <summary>
+''' Forgets the current chat, and shows some questions to start with.
+''' </summary>
 Private Sub NewChat()
     EndChat
     mConversation = ""
@@ -349,6 +473,10 @@ Private Sub NewChat()
     End With
 End Sub
 
+''' <summary>
+''' Sends a question to the AI, shows the answer and writes both to the history.
+''' </summary>
+''' <param name="question">The question. Nothing happens if it is empty.</param>
 Private Sub AskQuestion(ByVal question As String)
     Dim reply As String, lookups As String, began As Double, problem As String, top As Single
     question = Trim$(question)
@@ -382,6 +510,11 @@ Private Sub AskQuestion(ByVal question As String)
     mPages(0).ScrollTo top
 End Sub
 
+''' <summary>
+''' Says how many lookups an answer took.
+''' </summary>
+''' <param name="lookups">The lookups, one on each line.</param>
+''' <returns>The number with the word, such as "2 lookups".</returns>
 Private Function LookupCount(ByVal lookups As String) As String
     Dim n As Long
     If lookups <> "" Then n = UBound(Split(lookups, vbLf)) + 1
@@ -390,8 +523,13 @@ End Function
 
 ' The study tools ---------------------------------------------------------------------------------------
 
+''' <summary>
+''' Runs one of the study tools, shows what it found and writes it to the history.
+''' </summary>
+''' <param name="tool">1 to 4 for the tabs, or 6 for the letter values on the Numbers tab.</param>
+''' <param name="first">What was typed in the first box.</param>
+''' <param name="second">What was typed in the second box.</param>
 Private Sub RunLookup(ByVal tool As Long, ByVal first As String, ByVal second As String)
-    ' Tools 1 to 4 are tabs. Tool 6 is the letter values, on the Numbers tab.
     Dim page As CPage, found As String, began As Double, code As String, title As String
     first = Trim$(first)
     second = Trim$(second)
@@ -421,6 +559,12 @@ Wrong:
     ShowStatus ""
 End Sub
 
+''' <summary>
+''' Shows a passage in every version side by side, with the words that differ between the English ones.
+''' </summary>
+''' <param name="page">The page to draw on.</param>
+''' <param name="reference">The passage.</param>
+''' <returns>A summary for the history.</returns>
 Private Function DrawVersions(ByVal page As CPage, ByVal reference As String) As String
     Dim r As TRef, version As Long, rows(1 To 3) As Long, lasts(1 To 3) As Long, n As Long, key As Long, shown As Long
     Dim passages(1 To 3) As String, cites(1 To 3) As String, hebrew(1 To 3) As Boolean, onlyKjv As String, onlyEth As String
@@ -469,10 +613,23 @@ Private Function DrawVersions(ByVal page As CPage, ByVal reference As String) As
     DrawVersions = shown & " verses side by side"
 End Function
 
+''' <summary>
+''' Shows a dash where there is nothing.
+''' </summary>
+''' <param name="text">The text.</param>
+''' <returns>The text, or a dash if it is empty.</returns>
 Private Function Dash(ByVal text As String) As String
     Dash = IIf(text = "", ChrW(8211), text)
 End Function
 
+''' <summary>
+''' Shows two passages and the less common words they share. In the King James, unless a passage is only in the
+''' Ethiopian Bible.
+''' </summary>
+''' <param name="page">The page to draw on.</param>
+''' <param name="first">One passage.</param>
+''' <param name="second">The other passage.</param>
+''' <returns>A summary for the history.</returns>
 Private Function DrawPassages(ByVal page As CPage, ByVal first As String, ByVal second As String) As String
     Dim a As TPassage, b As TPassage, s As TShared, version As Long, i As Long, hints As String, found As String
     version = ETH                               ' King James, unless a passage is only in the Ethiopian Bible
@@ -497,6 +654,13 @@ Private Function DrawPassages(ByVal page As CPage, ByVal first As String, ByVal 
     DrawPassages = "Words they share: " & Dash(found)
 End Function
 
+''' <summary>
+''' Shows where a word appears across the books, and which words keep it company.
+''' </summary>
+''' <param name="page">The page to draw on.</param>
+''' <param name="words">The word or phrase.</param>
+''' <param name="version">The version's number.</param>
+''' <returns>A summary for the history.</returns>
 Private Function DrawPattern(ByVal page As CPage, ByVal words As String, ByVal version As Long) As String
     Dim p As TPattern, s As TSearch, i As Long, hints As String
     p = WordPattern(words, version)
@@ -521,6 +685,9 @@ Private Function DrawPattern(ByVal page As CPage, ByVal words As String, ByVal v
     page.TextLink "Ask Remez about this", "about", "What patterns do you see in how the Bible uses " & words & "?"
 End Function
 
+''' <summary>
+''' Shows the numbers that have a traditional meaning, to click on.
+''' </summary>
 Private Sub DrawNumberChips()
     Dim cells As Variant, names() As String, hints As String, i As Long, n As Long
     cells = Table("data_Meanings", 2)
@@ -535,6 +702,13 @@ Private Sub DrawNumberChips()
     mPages(3).ScrollTo 0
 End Sub
 
+''' <summary>
+''' Shows a number's meaning and the verses that state it.
+''' </summary>
+''' <param name="page">The page to draw on.</param>
+''' <param name="typed">The number as it was typed.</param>
+''' <param name="version">The version's number.</param>
+''' <returns>A summary for the history.</returns>
 Private Function DrawNumber(ByVal page As CPage, ByVal typed As String, ByVal version As Long) As String
     Dim n As TNumber, i As Long, shown As String, reference As Variant, p As TPassage, own As Long, name As String
     n = LookUpNumber(typed, version)
@@ -572,6 +746,12 @@ Private Function DrawNumber(ByVal page As CPage, ByVal typed As String, ByVal ve
     DrawNumber = Plural(n.Total, "verse") & " in " & Texts(version).Code & IIf(n.HasMeaning, ". " & n.Theme, "")
 End Function
 
+''' <summary>
+''' Shows the sum of a word's letters, and Hebrew Bible words with the same sum.
+''' </summary>
+''' <param name="page">The page to draw on.</param>
+''' <param name="word">The Hebrew or Greek word or phrase.</param>
+''' <returns>A summary for the history.</returns>
 Private Function DrawGematria(ByVal page As CPage, ByVal word As String) As String
     Dim g As TGematria, i As Long, same() As String, hints As String
     g = Gematria(word)
@@ -598,6 +778,13 @@ Private Function DrawGematria(ByVal page As CPage, ByVal word As String) As Stri
     page.Fine "Many words share a value, so a match alone doesn't show a connection."
 End Function
 
+''' <summary>
+''' Shows the passages that readers link to this one.
+''' </summary>
+''' <param name="page">The page to draw on.</param>
+''' <param name="reference">The passage.</param>
+''' <param name="version">The version's number.</param>
+''' <returns>A summary for the history.</returns>
 Private Function DrawLinks(ByVal page As CPage, ByVal reference As String, ByVal version As Long) As String
     Dim k As TLinks, i As Long
     k = CrossReferences(reference, version, 15)
@@ -609,12 +796,21 @@ Private Function DrawLinks(ByVal page As CPage, ByVal reference As String, ByVal
     page.TextLink "Ask Remez about this", "about", "What events and passages connect with " & reference & "?"
 End Function
 
+''' <summary>
+''' Writes a number with its word.
+''' </summary>
+''' <param name="n">The number.</param>
+''' <param name="word">The word for one of them.</param>
+''' <returns>Both, with an s on the word unless the number is 1.</returns>
 Private Function Plural(ByVal n As Long, ByVal word As String) As String
     Plural = Format$(n, "#,##0") & " " & word & IIf(n = 1, "", "s")
 End Function
 
 ' History ----------------------------------------------------------------------------------------------------
 
+''' <summary>
+''' Shows the newest 30 entries of the History sheet, to click on.
+''' </summary>
 Private Sub DrawHistory()
     Dim row As Variant, n As Long
     With mPages(5)
@@ -630,8 +826,11 @@ Private Sub DrawHistory()
     End With
 End Sub
 
+''' <summary>
+''' Shows a saved answer again, or runs a saved lookup again. Nothing is sent to the AI.
+''' </summary>
+''' <param name="row">The entry's row on the History sheet.</param>
 Public Sub Reopen(ByVal row As Long)
-    ' Show a saved answer again, or run a saved lookup again. Nothing is sent to the AI.
     Dim parts() As String, tool As Long
     If mBusy Then Exit Sub
     parts = Split(HistoryCell(row, 8), "|")
@@ -659,6 +858,11 @@ End Sub
 
 ' Keys and closing ---------------------------------------------------------------------------------------------
 
+''' <summary>
+''' Enter sends the question, Shift+Enter starts a new line, and Page Up and Page Down scroll the answers.
+''' </summary>
+''' <param name="KeyCode">The key. Set to 0 when it was handled here.</param>
+''' <param name="Shift">Which of Shift, Ctrl and Alt are down.</param>
 Private Sub txtQuestion_KeyDown(ByVal KeyCode As MSForms.ReturnInteger, ByVal Shift As Integer)
     If KeyCode = 13 And (Shift And 1) = 0 Then       ' Shift+Enter starts a new line
         KeyCode = 0
@@ -669,6 +873,11 @@ Private Sub txtQuestion_KeyDown(ByVal KeyCode As MSForms.ReturnInteger, ByVal Sh
     End If
 End Sub
 
+''' <summary>
+''' Enter runs the lookup, and Page Up and Page Down scroll the results.
+''' </summary>
+''' <param name="KeyCode">The key. Set to 0 when Enter was handled here.</param>
+''' <param name="Shift">Which of Shift, Ctrl and Alt are down.</param>
 Private Sub txtFirst_KeyDown(ByVal KeyCode As MSForms.ReturnInteger, ByVal Shift As Integer)
     If KeyCode = 13 Then
         KeyCode = 0
@@ -678,6 +887,11 @@ Private Sub txtFirst_KeyDown(ByVal KeyCode As MSForms.ReturnInteger, ByVal Shift
     End If
 End Sub
 
+''' <summary>
+''' Enter runs the lookup, or adds up the letters on the Numbers tab. Page Up and Page Down scroll the results.
+''' </summary>
+''' <param name="KeyCode">The key. Set to 0 when Enter was handled here.</param>
+''' <param name="Shift">Which of Shift, Ctrl and Alt are down.</param>
 Private Sub txtSecond_KeyDown(ByVal KeyCode As MSForms.ReturnInteger, ByVal Shift As Integer)
     If KeyCode = 13 Then
         KeyCode = 0
@@ -687,13 +901,21 @@ Private Sub txtSecond_KeyDown(ByVal KeyCode As MSForms.ReturnInteger, ByVal Shif
     End If
 End Sub
 
+''' <summary>
+''' Scrolls the results by most of a page.
+''' </summary>
+''' <param name="key">The key's code: 34 is Page Down, and anything else goes up.</param>
 Private Sub TurnPage(ByVal key As Integer)
-    ' Page Up and Page Down scroll the results.
     mPages(mCurrent).Move IIf(key = 34, 1, -1) * mBoxes(mCurrent).InsideHeight * 0.85
 End Sub
 
+''' <summary>
+''' Hides the window when its X is clicked, so that the conversation is still there when it opens again. A question
+''' that is still running is stopped.
+''' </summary>
+''' <param name="Cancel">Set to True, so that the window isn't unloaded.</param>
+''' <param name="CloseMode">What is closing the window. 0 is the X.</param>
 Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
-    ' The X hides the window, so the conversation is still there when it opens again.
     If CloseMode = 0 Then
         Cancel = True
         If mBusy Then StopRequested = True

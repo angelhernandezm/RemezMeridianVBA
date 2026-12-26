@@ -1,3 +1,36 @@
+# ============================================================================
+# Remez for Excel
+# File: vba_project.py
+# Author: Angel Hernandez (me@angelhernandezm.com)
+# Description:
+# Writes the workbook's VBA project without Excel.
+#
+# License: MIT
+# ============================================================================
+#
+# MIT License
+#
+# Copyright (c) 2026 Angel Hernandez
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+# ============================================================================
+
 """Write a vbaProject.bin from plain VBA source, without Excel.
 
 The file is an OLE compound file (MS-CFB) that holds the VBA project (MS-OVBA) and, for the dialog, an empty
@@ -31,6 +64,14 @@ MSFORMS_ID = uuid.UUID("0D452EE1-E08F-101A-852E-02608C4D0BB4").bytes_le
 # Compression (MS-OVBA 2.4.1) ---------------------------------------------------
 
 def compress(data):
+    """Compress a stream the way a VBA project stores its source.
+
+    Args:
+        data: The bytes to compress.
+
+    Returns:
+        The compressed bytes: a signature byte and one chunk for every 4,096 bytes.
+    """
     out = bytearray(b"\x01")
     for start in range(0, len(data), 4096):
         chunk = data[start:start + 4096]
@@ -43,9 +84,22 @@ def compress(data):
 
 
 def _compress_chunk(chunk):
+    """Compress up to 4,096 bytes. Text that repeats is replaced by its distance and length.
+
+    Args:
+        chunk: The bytes to compress.
+
+    Returns:
+        The chunk's compressed bytes, without its header.
+    """
     out, at, seen = bytearray(), 0, {}
 
     def remember(position):
+        """Note where three bytes start, so that a repeat of them can point back here.
+
+        Args:
+            position: Where they start in the chunk.
+        """
         seen.setdefault(chunk[position:position + 3], []).append(position)
 
     while at < len(chunk):
@@ -80,6 +134,16 @@ def _compress_chunk(chunk):
 # Obfuscation of the protection fields (MS-OVBA 2.4.3) ----------------------------
 
 def _obfuscate(data, project_id, seed):
+    """Encode one of the project's protection fields. Excel expects them encoded even when nothing is protected.
+
+    Args:
+        data: The field's value.
+        project_id: The project's id, with its braces.
+        seed: Any byte. The same one always gives the same result.
+
+    Returns:
+        The encoded field, in hexadecimal.
+    """
     key = sum(project_id.encode("ascii")) & 0xFF
     version, project_key = seed ^ 2, seed ^ key
     out = [seed, version, project_key]
@@ -94,19 +158,56 @@ def _obfuscate(data, project_id, seed):
 # The project's own streams --------------------------------------------------------
 
 def _record(identifier, data):
+    """Write one record of the dir stream.
+
+    Args:
+        identifier: The record's number.
+        data: The record's content.
+
+    Returns:
+        The number, the content's size and the content.
+    """
     return struct.pack("<HI", identifier, len(data)) + data
 
 
 def _both(identifier, text, reserved):
+    """Write a text as two records: in the project's code page and in Unicode.
+
+    Args:
+        identifier: The number of the first record.
+        text: The text.
+        reserved: The number of the Unicode record.
+
+    Returns:
+        Both records.
+    """
     return _record(identifier, text.encode(CODEPAGE)) + _record(reserved, text.encode("utf-16-le"))
 
 
 def _library(text):
+    """Write the path of a type library with its size in front.
+
+    Args:
+        text: The library's id and path.
+
+    Returns:
+        The size and the path.
+    """
     raw = text.encode(CODEPAGE)
     return struct.pack("<I", len(raw)) + raw
 
 
 def _dir_stream(name, modules, codepage=1252):
+    """Write the dir stream: the project's settings, the libraries it uses and its modules.
+
+    Args:
+        name: The project's name.
+        modules: The modules, as build takes them.
+        codepage: The code page that the source is stored in.
+
+    Returns:
+        The stream, not yet compressed.
+    """
     out = _record(0x01, struct.pack("<I", 3)) + _record(0x02, struct.pack("<I", 0x409))
     out += _record(0x14, struct.pack("<I", 0x409)) + _record(0x03, struct.pack("<H", codepage))
     out += _record(0x04, name.encode(CODEPAGE)) + _both(0x05, "", 0x40) + _record(0x06, b"") + _record(0x3D, b"")
@@ -127,6 +228,14 @@ def _dir_stream(name, modules, codepage=1252):
 
 
 def _header(module):
+    """Write the attributes that come before a module's source. Excel hides them in the editor.
+
+    Args:
+        module: The module, as build takes it.
+
+    Returns:
+        The lines, each with its line break.
+    """
     name, kind = module["name"], module["kind"]
     lines = [f'Attribute VB_Name = "{name}"']
     if kind != "module":
@@ -142,6 +251,15 @@ def _header(module):
 
 
 def _project_stream(name, modules):
+    """Write the PROJECT stream: a list of the modules, and the settings of the editor.
+
+    Args:
+        name: The project's name.
+        modules: The modules, as build takes them.
+
+    Returns:
+        The stream.
+    """
     project_id = "{%s}" % str(uuid.uuid5(uuid.NAMESPACE_URL, name)).upper()
     lines = [f'ID="{project_id}"']
     package = False
@@ -167,7 +285,17 @@ def _project_stream(name, modules):
 # An empty UserForm ----------------------------------------------------------------
 
 def _form_streams(form):
-    """The dialog's controls are created by its own code, so the stored design is only an empty window, byte for byte like one that Excel saves."""
+    """Write the design of the dialog.
+
+    Its controls are created by its own code, so the stored design is only an empty window, byte for byte like one
+    that Excel saves.
+
+    Args:
+        form: A dict with the form's name, caption, and width and height in points.
+
+    Returns:
+        A dict from each stream's name to its content.
+    """
     width, height = form["width"], form["height"]       # points
     himetric = struct.pack("<ii", round(width * 2540 / 72), round(height * 2540 / 72))
     version = 2         # Excel refuses the form unless ShapeCookie in the design and TypeInfoVer in the frame are the same
@@ -186,7 +314,16 @@ def _form_streams(form):
 
 
 def build(name, modules):
-    """modules: dicts with name, kind (workbook, sheet, module, class or form) and source. Forms add their design."""
+    """Write a whole VBA project.
+
+    Args:
+        name: The project's name.
+        modules: Dicts with name, kind (workbook, sheet, module, class or form) and source. A form also has form, a
+            dict with its caption, width and height.
+
+    Returns:
+        The content of vbaProject.bin.
+    """
     tree = {"VBA": {"dir": compress(_dir_stream(name, modules)), "_VBA_PROJECT": NOT_COMPILED},
             "PROJECT": _project_stream(name, modules),
             "PROJECTwm": b"".join(m["name"].encode(CODEPAGE) + b"\0" + m["name"].encode("utf-16-le") + b"\0\0"
@@ -205,14 +342,38 @@ FREE, END, FAT_SECTOR, NONE = 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFD, 0xFFFFFFFF
 
 
 def compound_file(tree):
+    """Pack streams and folders into one file, as Windows programs do.
+
+    Args:
+        tree: A dict from names to contents: bytes for a stream, another dict for a folder.
+
+    Returns:
+        The file's bytes.
+    """
     entries = []        # [name, type, child, left, right, red, content]
 
     def add(name, kind, content=b""):
+        """Add an entry to the directory.
+
+        Args:
+            name: The entry's name.
+            kind: 1 for a folder, 2 for a stream or 5 for the root.
+            content: A stream's bytes.
+
+        Returns:
+            The entry's number.
+        """
         entries.append({"name": name, "type": kind, "child": NONE, "left": NONE, "right": NONE, "red": False,
                         "content": content, "start": 0 if kind == 1 else END, "size": len(content)})
         return len(entries) - 1
 
     def fill(parent, branch):
+        """Add everything in a folder, and the folders inside it.
+
+        Args:
+            parent: The number of the folder's entry.
+            branch: The folder's names and contents.
+        """
         ids = []
         for name in sorted(branch, key=lambda n: (len(n), n.upper())):
             value = branch[name]
@@ -224,6 +385,16 @@ def compound_file(tree):
         full_levels = (len(ids) + 1).bit_length() - 1       # nodes below the last full level are red
 
         def balance(low, high, level):
+            """Arrange part of the folder's sorted entries as a balanced red-black tree, which the format asks for.
+
+            Args:
+                low: The first entry of the part.
+                high: One past its last entry.
+                level: How deep in the tree the part is, from 0.
+
+            Returns:
+                The number of the part's top entry, or NONE if the part is empty.
+            """
             if low >= high:
                 return NONE
             middle = (low + high) // 2
@@ -240,7 +411,15 @@ def compound_file(tree):
     fat, sectors = [], []
 
     def store(data, size=512):
-        """Append a chain of sectors and return the first one's number."""
+        """Append a chain of sectors.
+
+        Args:
+            data: The bytes to store.
+            size: The size of a sector.
+
+        Returns:
+            The number of the first sector, or END if there are no bytes.
+        """
         if not data:
             return END
         first, count = len(sectors), (len(data) + size - 1) // size
