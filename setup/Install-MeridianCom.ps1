@@ -53,8 +53,22 @@ $ErrorActionPreference = "Stop"
 $commit = "39640d612d14eb420b6f467072241ebbcf4a0026"     # tagged v1.1.0
 $target = Join-Path $env:ProgramFiles "Meridian\com-x64"
 
+<#
+.SYNOPSIS
+Shows the title of the next step.
+.PARAMETER text
+The title.
+#>
 function Step($text) { Write-Host ""; Write-Host $text -ForegroundColor Cyan }
 
+<#
+.SYNOPSIS
+Saves an environment variable for your Windows account, and sets it in this window too.
+.PARAMETER name
+The variable's name.
+.PARAMETER value
+Its value.
+#>
 function Save-Setting($name, $value) {
     [Environment]::SetEnvironmentVariable($name, $value, "User")
     Set-Item "env:$name" $value

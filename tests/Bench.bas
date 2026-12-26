@@ -34,6 +34,14 @@
 
 Option Explicit
 
+''' <summary>
+''' Runs a lookup and writes its result as one line.
+''' </summary>
+''' <param name="kind">Which lookup, such as passage or search.</param>
+''' <param name="a">Its first input.</param>
+''' <param name="b">Its second input, or nothing.</param>
+''' <param name="code">The version's code.</param>
+''' <returns>The parts of the result with bars between them, or ERROR.</returns>
 Public Function Bench(ByVal kind As String, ByVal a As String, ByVal b As String, ByVal code As String) As String
     Dim version As Long, i As Long, out As String, x As String, y As String
     Dim r As TRef, p As TPassage, q As TPassage, s As TSearch, w As TPattern, n As TNumber, g As TGematria, k As TLinks, h As TShared
@@ -101,8 +109,14 @@ Wrong:
     Bench = "ERROR"
 End Function
 
+''' <summary>
+''' Asks a question through a stand-in for the COM object.
+''' </summary>
+''' <param name="service">The stand-in.</param>
+''' <param name="question">The question.</param>
+''' <param name="conversation">The chat so far. Empty unless it is being reopened.</param>
+''' <returns>The answer and the lookups, or ERROR and the message.</returns>
 Public Function AskWith(ByVal service As Object, ByVal question As String, ByVal conversation As String) As String
-    ' Ask a question through a stand-in for the COM object.
     Dim lookups As String
     On Error GoTo Wrong
     Set Agents = service
@@ -112,10 +126,16 @@ Wrong:
     AskWith = "ERROR " & Err.Description
 End Function
 
+''' <summary>
+''' Does what the Stop button does.
+''' </summary>
 Public Sub PressStop()
     StopRequested = True
 End Sub
 
+''' <summary>
+''' Does what the link for a new chat does.
+''' </summary>
 Public Sub StartNewChat()
     EndChat
 End Sub

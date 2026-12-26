@@ -38,12 +38,21 @@ Private WithEvents mLabel As MSForms.Label
 Private mAction As String
 Private mValue As String
 
+''' <summary>
+''' Ties a label to an action of the dialog.
+''' </summary>
+''' <param name="label">The label to make clickable.</param>
+''' <param name="action">The action's name, as the dialog's Act procedure knows it.</param>
+''' <param name="value">What the action needs, such as a tab's name or a history row.</param>
 Public Sub Attach(ByVal label As Object, ByVal action As String, ByVal value As String)
     Set mLabel = label
     mAction = action
     mValue = value
 End Sub
 
+''' <summary>
+''' Passes the click on to the dialog.
+''' </summary>
 Private Sub mLabel_Click()
     frmRemez.Act mAction, mValue
 End Sub

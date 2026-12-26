@@ -65,22 +65,38 @@ Public Folds() As String
 
 Private mReady As Boolean
 
+''' <summary>
+''' Stops with a message for the person. For mistakes that a person can fix: the message is shown as it is.
+''' </summary>
+''' <param name="message">What went wrong and what to do about it.</param>
 Public Sub Fail(ByVal message As String)
-    ' For mistakes a person can fix. The message is shown as it is.
     Err.Raise REMEZ_ERROR, "Remez", message
 End Sub
 
+''' <summary>
+''' One of this workbook's sheets.
+''' </summary>
+''' <param name="title">The sheet's name.</param>
+''' <returns>The sheet.</returns>
 Public Function Sheet(ByVal title As String) As Object
     Set Sheet = ThisWorkbook.Worksheets(title)
 End Function
 
+''' <summary>
+''' Reads a whole data sheet at once. The data starts in A1.
+''' </summary>
+''' <param name="title">The sheet's name.</param>
+''' <param name="columnCount">How many columns to read.</param>
+''' <returns>A two-dimensional array of rows and columns, both from 1.</returns>
 Public Function Table(ByVal title As String, ByVal columnCount As Long) As Variant
-    ' A whole data sheet as a two-dimensional array. The data starts in A1.
     Dim source As Object
     Set source = Sheet(title)
     Table = source.Range(source.Cells(1, 1), source.Cells(source.UsedRange.Rows.Count, columnCount)).Value
 End Function
 
+''' <summary>
+''' Reads the books, the versions and their verses into memory. Only the first call does anything.
+''' </summary>
 Public Sub LoadData()
     Dim cells As Variant, i As Long
     If mReady Then Exit Sub
@@ -112,6 +128,10 @@ Public Sub LoadData()
     mReady = True
 End Sub
 
+''' <summary>
+''' Reads the verses of one version into memory.
+''' </summary>
+''' <param name="version">The version's number.</param>
 Private Sub LoadText(ByVal version As Long)
     Dim cells As Variant, i As Long, n As Long, keys() As Long, words() As String, unnumbered() As Boolean
     cells = Table("data_" & Texts(version).Code, 3)
@@ -130,8 +150,11 @@ Private Sub LoadText(ByVal version As Long)
     Texts(version).Unnumbered = unnumbered
 End Sub
 
+''' <summary>
+''' Reads the vocabulary and prepares the lower-case text, which only the word searches need. Only the first call
+''' does anything.
+''' </summary>
 Public Sub LoadWords()
-    ' The vocabulary and the lower-case text are only needed for word searches.
     Dim cells As Variant, i As Long, version As Long, n As Long, index As CDict
     LoadData
     If Not WordIndex Is Nothing Then Exit Sub
@@ -152,6 +175,10 @@ Public Sub LoadWords()
     Set WordIndex = index
 End Sub
 
+''' <summary>
+''' Prepares the lower-case text of one version.
+''' </summary>
+''' <param name="version">The version's number.</param>
 Private Sub LoadLower(ByVal version As Long)
     Dim i As Long, lower() As String
     ReDim lower(1 To Texts(version).Count)
@@ -161,13 +188,21 @@ Private Sub LoadLower(ByVal version As Long)
     Texts(version).Lower = lower
 End Sub
 
+''' <summary>
+''' Lower case, with straight apostrophes.
+''' </summary>
+''' <param name="text">The text.</param>
+''' <returns>The same text in the form that searches use.</returns>
 Public Function Plain(ByVal text As String) As String
-    ' Lower case, with straight apostrophes.
     Plain = Replace(LCase$(text), ChrW(8217), "'")
 End Function
 
+''' <summary>
+''' Takes the accents off letters, so that Spanish book names and Greek words can be compared.
+''' </summary>
+''' <param name="text">The text.</param>
+''' <returns>The text with plain letters.</returns>
 Public Function Fold(ByVal text As String) As String
-    ' Letters without their accents: Genesis for its Spanish spelling, and plain Greek letters.
     Dim i As Long, code As Long, out As String
     For i = 1 To Len(text)
         code = AscW(Mid$(text, i, 1)) And &HFFFF&
@@ -180,6 +215,11 @@ Public Function Fold(ByVal text As String) As String
     Fold = out
 End Function
 
+''' <summary>
+''' Finds a version by its code. Stops with a message if there is no such version.
+''' </summary>
+''' <param name="code">KJV, ETH or WLC, in upper or lower case. Empty means KJV.</param>
+''' <returns>The version's number.</returns>
 Public Function VersionOf(ByVal code As String) As Long
     Dim i As Long
     LoadData
@@ -194,6 +234,11 @@ Public Function VersionOf(ByVal code As String) As Long
     Fail "Remez doesn't have a version called " & Left$(code, 20) & ". It has KJV, ETH, WLC."
 End Function
 
+''' <summary>
+''' Finds a version that words can be searched in. Stops with a message for the Hebrew Bible.
+''' </summary>
+''' <param name="code">KJV or ETH. Empty means KJV.</param>
+''' <returns>The version's number.</returns>
 Public Function EnglishVersion(ByVal code As String) As Long
     Dim version As Long
     version = VersionOf(code)
@@ -201,24 +246,51 @@ Public Function EnglishVersion(ByVal code As String) As Long
     EnglishVersion = version
 End Function
 
+''' <summary>
+''' Packs a verse's place into one number: book * 1,000,000 + chapter * 1,000 + verse.
+''' </summary>
+''' <param name="book">The book's number, from 0.</param>
+''' <param name="chapter">The chapter.</param>
+''' <param name="verse">The verse.</param>
+''' <returns>The verse key.</returns>
 Public Function VerseKey(ByVal book As Long, ByVal chapter As Long, ByVal verse As Long) As Long
     VerseKey = book * BOOK_KEY + chapter * 1000 + verse
 End Function
 
+''' <summary>
+''' The book in a verse key.
+''' </summary>
+''' <param name="key">The verse key.</param>
+''' <returns>The book's number, from 0.</returns>
 Public Function KeyBook(ByVal key As Long) As Long
     KeyBook = key \ BOOK_KEY
 End Function
 
+''' <summary>
+''' The chapter in a verse key.
+''' </summary>
+''' <param name="key">The verse key.</param>
+''' <returns>The chapter.</returns>
 Public Function KeyChapter(ByVal key As Long) As Long
     KeyChapter = (key Mod BOOK_KEY) \ 1000
 End Function
 
+''' <summary>
+''' The verse in a verse key.
+''' </summary>
+''' <param name="key">The verse key.</param>
+''' <returns>The verse.</returns>
 Public Function KeyVerse(ByVal key As Long) As Long
     KeyVerse = key Mod 1000
 End Function
 
+''' <summary>
+''' Finds the first verse at or after a place, by halving the range again and again.
+''' </summary>
+''' <param name="version">The version's number.</param>
+''' <param name="key">The verse key to look for.</param>
+''' <returns>The verse's row, or one past the last row if there is none.</returns>
 Public Function RowFrom(ByVal version As Long, ByVal key As Long) As Long
-    ' The first verse at or after a key. One past the end if there is none.
     Dim low As Long, high As Long, middle As Long
     low = 1
     high = Texts(version).Count + 1
@@ -233,12 +305,23 @@ Public Function RowFrom(ByVal version As Long, ByVal key As Long) As Long
     RowFrom = low
 End Function
 
+''' <summary>
+''' The reference of a stored verse.
+''' </summary>
+''' <param name="version">The version's number.</param>
+''' <param name="row">The verse's row.</param>
+''' <returns>The reference, such as John 3:16.</returns>
 Public Function RowLabel(ByVal version As Long, ByVal row As Long) As String
     RowLabel = KeyLabel(Texts(version).Keys(row), Texts(version).Unnumbered(row))
 End Function
 
+''' <summary>
+''' Writes a verse key as a reference. Texts printed without verse numbers are cited by paragraph.
+''' </summary>
+''' <param name="key">The verse key.</param>
+''' <param name="unnumbered">True if the text has no verse numbers.</param>
+''' <returns>The reference, such as John 3:16.</returns>
 Public Function KeyLabel(ByVal key As Long, ByVal unnumbered As Boolean) As String
-    ' Texts printed without verse numbers are cited by paragraph.
     Dim chapter As String
     chapter = CStr(KeyChapter(key))
     If chapter = "0" Then chapter = "Prologue"

@@ -69,14 +69,32 @@ SUFFIX = {"module": ".bas", "class": ".cls", "form": ".frm", "workbook": ".cls",
 # The data sheets -------------------------------------------------------------------------
 
 def key(book, chapter, verse):
+    """Pack a verse's place into one number, as VerseKey does in RemezData.bas.
+
+    Args:
+        book: The book's number, from 0.
+        chapter: The chapter.
+        verse: The verse.
+
+    Returns:
+        The verse key.
+    """
     return book * 1_000_000 + chapter * 1000 + verse
 
 
 def data_sheets(db):
-    """Name -> rows. Each sheet is read by RemezData.bas or by the lookup that needs it."""
+    """Collect the content of the hidden sheets. Each one is read by RemezData.bas or by the lookup that needs it.
+
+    Args:
+        db: The Python Remez's database.
+
+    Returns:
+        A dict from each sheet's name, without data_, to its rows.
+    """
     from remez import books, gematria
     from remez.build import DATA, VERSIONS
 
+    # Runs a query and returns its rows as tuples.
     rows = lambda sql, *values: [tuple(r) for r in db.execute(sql, values)]  # noqa: E731
     sheets, place = {}, {}
     sheets["Versions"] = [(code, name, note) for code, name, _lang, note in VERSIONS]
@@ -130,7 +148,11 @@ def data_sheets(db):
 
 
 def tools():
-    """The lookups the AI can ask for, as Meridian's RegisterTool wants them: name, description and JSON Schema."""
+    """Describe the lookups that the AI can ask for, as Meridian's RegisterTool wants them.
+
+    Returns:
+        A list of names, descriptions and JSON Schemas.
+    """
     shared = {"REFERENCE": {"type": "string", "description": "One reference, such as John 3:16, Genesis 1:1-2:3, Psalms 23 or 1 Enoch 10."},
               "VERSION": {"type": "string", "enum": ["KJV", "ETH"], "description": "Version code. Default KJV."}}
     out = []
@@ -142,7 +164,14 @@ def tools():
 
 
 def vocabulary(rows):
-    """Every word with its stem, and how many verses of each English version use it."""
+    """List every word with its stem, and how many verses of each English version use it.
+
+    Args:
+        rows: A function that runs a query and returns its rows.
+
+    Returns:
+        A list of words, stems, and verses in the KJV and in the ETH.
+    """
     counts = defaultdict(lambda: [0, 0])
     for version, word, verses in rows("SELECT version, word, verses FROM words"):
         counts[word][version == "ETH"] = verses
@@ -159,7 +188,14 @@ def vocabulary(rows):
 
 
 def folding(gematria):
-    """Accented letters and their plain forms, so the VBA needs no Unicode tables of its own."""
+    """List accented letters with their plain forms, so that the VBA needs no Unicode tables of its own.
+
+    Args:
+        gematria: The Python Remez's gematria module.
+
+    Returns:
+        A list of character codes and plain letters.
+    """
     out = []
     ranges = [(0xC0, 0x250), (0x370, 0x400), (0x1E00, 0x2000), (0xFB1D, 0xFB50)]
     for code in (c for low, high in ranges for c in range(low, high)):
@@ -176,7 +212,14 @@ def folding(gematria):
 # The sheets people see ----------------------------------------------------------------------
 
 def visible_sheets(book, library):
+    """Add the sheets that people see: the start page, the formulas, the history and the texts' sources.
+
+    Args:
+        book: The xlsxwriter workbook.
+        library: The Python Remez's lookups, which work out the values that the formulas show at first.
+    """
     base = {"font_name": "Segoe UI", "font_size": 11, "font_color": INK, "bg_color": PAGE, "valign": "top"}
+    # Makes a cell format from the common one and whatever is different.
     style = lambda **extra: book.add_format(base | extra)  # noqa: E731
     plain, soft = style(text_wrap=True), style(font_color=SOFT, text_wrap=True)
     title, section = style(font_size=26, bold=True), style(font_size=14, bold=True)
@@ -236,7 +279,9 @@ def visible_sheets(book, library):
     formulas.set_row(1, 40)
     formulas.merge_range("B3:D3", "Change the white cells. These functions read the stored texts and never call the AI.", soft)
 
+    # The text of a passage, as VERSE gives it.
     verse = lambda ref, code: " ".join(v["text"] for v in library.passage(ref, code)["verses"])  # noqa: E731
+    # The number of verses with all the words, as VERSESWITH gives it.
     with_words = lambda q, code: (lambda f: f["total"] if f["matched"] == "all" else 0)(library.search(q, code))  # noqa: E731
     blocks = [
         ("Reference", "Version", '=VERSE(…)', "VERSE", [("John 3:16", "KJV"), ("Genesis 1:1", "WLC"), ("1 Enoch 1:9", "ETH")],
@@ -289,8 +334,24 @@ def visible_sheets(book, library):
 # Putting it together ---------------------------------------------------------------------------
 
 def project(sheets):
-    """The VBA project: one module for the workbook, one for each sheet, and the ones in src/."""
+    """Build the VBA project: one module for the workbook, one for each sheet, and the ones in src/.
+
+    Args:
+        sheets: The code name of each sheet, in order.
+
+    Returns:
+        The content of vbaProject.bin.
+    """
     def read(name, kind):
+        """Read a module from src/. A sheet without a file there gets an empty module.
+
+        Args:
+            name: The module's name.
+            kind: Its kind: workbook, sheet, module, class or form.
+
+        Returns:
+            The module, as vba_project.build takes it.
+        """
         path = ROOT / "src" / (name + SUFFIX[kind])
         source = path.read_text(encoding="utf-8") if path.exists() else ""
         assert source.isascii(), f"{path.name} must be plain ASCII: VBA source is not Unicode. Use ChrW() instead."
@@ -303,7 +364,12 @@ def project(sheets):
 
 
 def replace_parts(path, change):
-    """Rewrite some of the files inside the workbook. change maps a name to a function of the old content."""
+    """Rewrite some of the files inside the workbook. The others stay as they are.
+
+    Args:
+        path: The workbook.
+        change: A dict from a file's name to a function that takes its old content and returns the new one.
+    """
     with zipfile.ZipFile(path) as old:
         parts = {name: old.read(name) for name in old.namelist()}
     for name, edit in change.items():
@@ -314,12 +380,27 @@ def replace_parts(path, change):
 
 
 def attach_macro(drawing):
-    """Make the Open Remez box run its macro. xlsxwriter has no option for that."""
+    """Make the Open Remez box run its macro. xlsxwriter has no option for that.
+
+    Args:
+        drawing: The XML of the sheet's drawing.
+
+    Returns:
+        The XML with the macro in it.
+    """
     assert drawing.count(b'<xdr:sp macro=""') == 1
     return drawing.replace(b'<xdr:sp macro=""', b'<xdr:sp macro="[0]!OpenRemez"')
 
 
 def sheet_modules(path):
+    """Read the code names of a workbook's sheets.
+
+    Args:
+        path: The workbook.
+
+    Returns:
+        The names, in order.
+    """
     with zipfile.ZipFile(path) as book:
         count = sum(name.startswith("xl/worksheets/sheet") for name in book.namelist())
         return [re.search(rb'codeName="(\w+)"', book.read(f"xl/worksheets/sheet{i + 1}.xml")[:2000])[1].decode()
@@ -327,6 +408,7 @@ def sheet_modules(path):
 
 
 def main():
+    """Build the workbook, or put changed VBA into the one that is there, as the command line says."""
     options = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     options.add_argument("--remez", type=Path, help="a checkout of github.com/angelhernandezm/Remez")
     options.add_argument("--output", type=Path, default=ROOT / "Remez.xlsm")

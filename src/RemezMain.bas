@@ -34,17 +34,29 @@
 
 Option Explicit
 
+''' <summary>
+''' Opens the dialog. The sheets stay usable while it is open. The Open Remez button calls this.
+''' </summary>
 Public Sub OpenRemez()
     frmRemez.Show vbModeless
 End Sub
 
+''' <summary>
+''' Opens the dialog with an entry of the History sheet.
+''' </summary>
+''' <param name="row">The entry's row.</param>
 Public Sub ReopenFromHistory(ByVal row As Long)
     OpenRemez
     frmRemez.Reopen row
 End Sub
 
+''' <summary>
+''' For cells: the text of a passage. =VERSE("John 3:16") or =VERSE("Genesis 1:1", "WLC")
+''' </summary>
+''' <param name="reference">The passage.</param>
+''' <param name="version">The version's code: KJV, ETH or WLC. KJV if it is left out.</param>
+''' <returns>The text, or a message if the passage can't be found.</returns>
 Public Function VERSE(ByVal reference As String, Optional ByVal version As String = "KJV") As String
-    ' =VERSE("John 3:16") or =VERSE("Genesis 1:1", "WLC")
     Dim p As TPassage
     On Error GoTo Wrong
     p = Passage(reference, VersionOf(version))
@@ -54,8 +66,12 @@ Wrong:
     VERSE = Err.Description
 End Function
 
+''' <summary>
+''' For cells: the sum of a word's letters. =GEMATRIAOF(A1), where A1 holds a Hebrew or Greek word.
+''' </summary>
+''' <param name="word">The word or phrase.</param>
+''' <returns>The sum, or a message if there are no Hebrew or Greek letters.</returns>
 Public Function GEMATRIAOF(ByVal word As String) As Variant
-    ' =GEMATRIAOF(A1), where A1 holds a Hebrew or Greek word
     Dim g As TGematria
     On Error GoTo Wrong
     g = Gematria(word)
@@ -65,8 +81,13 @@ Wrong:
     GEMATRIAOF = Err.Description
 End Function
 
+''' <summary>
+''' For cells: how many verses have a word, or all the words. =VERSESWITH("covenant")
+''' </summary>
+''' <param name="words">The words. Double quotes keep a phrase together.</param>
+''' <param name="version">The version's code: KJV or ETH. KJV if it is left out.</param>
+''' <returns>The number of verses, or a message if the words can't be searched.</returns>
 Public Function VERSESWITH(ByVal words As String, Optional ByVal version As String = "KJV") As Variant
-    ' =VERSESWITH("covenant") counts the verses that have the word, or all the words
     Dim s As TSearch
     On Error GoTo Wrong
     s = Search(words, EnglishVersion(version), "", 1)
@@ -76,8 +97,11 @@ Wrong:
     VERSESWITH = Err.Description
 End Function
 
+''' <summary>
+''' Checks the main lookups, and whether Meridian starts. Run it from the Immediate window with: ? SelfTest()
+''' </summary>
+''' <returns>One line for each check, starting with OK or FAIL.</returns>
 Public Function SelfTest() As String
-    ' Run from the Immediate window with: ? SelfTest()
     Dim out As String, problem As String, g As TGematria, s As TSearch, n As TNumber, k As TLinks
     out = Check("John 3:16 is stored", InStr(VERSE("John 3:16"), "only begotten Son") > 0)
     g = Gematria(ChrW(&H5D7) & ChrW(&H5D9))
@@ -97,6 +121,12 @@ Public Function SelfTest() As String
     SelfTest = out
 End Function
 
+''' <summary>
+''' Writes the line for one check.
+''' </summary>
+''' <param name="what">What was checked.</param>
+''' <param name="passed">Whether it is as it should be.</param>
+''' <returns>The line.</returns>
 Private Function Check(ByVal what As String, ByVal passed As Boolean) As String
     Check = IIf(passed, "OK    ", "FAIL  ") & what & vbCrLf
 End Function

@@ -37,6 +37,16 @@ Option Explicit
 Private Const FIRST_ROW As Long = 5
 Private Const CELL_LIMIT As Long = 32000
 
+''' <summary>
+''' Writes a question or lookup below the last one on the History sheet.
+''' </summary>
+''' <param name="tool">What was used, such as Ask or Compare.</param>
+''' <param name="asked">What the person asked for.</param>
+''' <param name="answer">The answer, or a summary of what was found.</param>
+''' <param name="lookups">The lookups the AI asked for, one on each line.</param>
+''' <param name="seconds">How long it took.</param>
+''' <param name="chat">The name of the chat, for questions to the AI.</param>
+''' <param name="reopen">What the dialog needs to show it again.</param>
 Public Sub Remember(ByVal tool As String, ByVal asked As String, ByVal answer As String, ByVal lookups As String, _
                     ByVal seconds As Double, ByVal chat As String, ByVal reopen As String)
     Dim page As Object, row As Long
@@ -56,13 +66,23 @@ Public Sub Remember(ByVal tool As String, ByVal asked As String, ByVal answer As
     page.Range(page.Cells(row, 3), page.Cells(row, 5)).WrapText = True
 End Sub
 
+''' <summary>
+''' Finds the first free row.
+''' </summary>
+''' <param name="page">The History sheet.</param>
+''' <returns>The row's number.</returns>
 Private Function NextRow(ByVal page As Object) As Long
     NextRow = page.Cells(page.Rows.Count, 1).End(xlUp).Row + 1
     If NextRow < FIRST_ROW Then NextRow = FIRST_ROW
 End Function
 
+''' <summary>
+''' Prepares a text for a cell. Text that starts like a formula stays text, and nothing is longer than a cell can
+''' hold.
+''' </summary>
+''' <param name="text">The text.</param>
+''' <returns>The text to put in the cell.</returns>
 Private Function Safe(ByVal text As String) As String
-    ' Text that starts like a formula stays text, and nothing is longer than a cell can hold.
     If Len(text) > CELL_LIMIT Then text = Left$(text, CELL_LIMIT) & " (shortened)"
     If text <> "" Then
         If InStr("=+-@'", Left$(text, 1)) > 0 Then text = "'" & text
@@ -70,8 +90,12 @@ Private Function Safe(ByVal text As String) As String
     Safe = text
 End Function
 
+''' <summary>
+''' Finds the newest entries.
+''' </summary>
+''' <param name="most">How many to find at most.</param>
+''' <returns>Their row numbers, the newest first.</returns>
 Public Function HistoryRows(ByVal most As Long) As Collection
-    ' The rows of the newest entries, newest first.
     Dim page As Object, row As Long, out As Collection
     Set out = New Collection
     Set page = Sheet("History")
@@ -82,6 +106,12 @@ Public Function HistoryRows(ByVal most As Long) As Collection
     Set HistoryRows = out
 End Function
 
+''' <summary>
+''' Reads one cell of the History sheet.
+''' </summary>
+''' <param name="row">The entry's row.</param>
+''' <param name="column">The column, from 1.</param>
+''' <returns>The cell's text.</returns>
 Public Function HistoryCell(ByVal row As Long, ByVal column As Long) As String
     HistoryCell = CStr(Sheet("History").Cells(row, column).Value)
 End Function

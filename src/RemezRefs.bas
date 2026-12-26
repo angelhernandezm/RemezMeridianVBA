@@ -44,6 +44,11 @@ Private Const ONE_CHAPTER As String = "|Obadiah|Philemon|2 John|3 John|Jude|Pray
     "|Letter of Jeremiah|Song of the Three|Susanna|Bel and the Dragon|"
 Private Const LONG_NAME As String = "testament of our lord, book 2"
 
+''' <summary>
+''' Reads a reference. Stops with a message if it can't be read or the book is unknown.
+''' </summary>
+''' <param name="text">The reference, such as John 3:16-18, Genesis 1:1-2:3 or Jude 5.</param>
+''' <returns>The book, and the verse keys where the passage starts and ends.</returns>
 Public Function ParseRef(ByVal text As String) As TRef
     Dim clean As String, shown As String, name As String, rest As String, at As Long
     Dim book As Long, n(1 To 4) As Long
@@ -63,8 +68,15 @@ Public Function ParseRef(ByVal text As String) As TRef
     ParseRef = Resolve(book, n, shown)
 End Function
 
+''' <summary>
+''' Works out which verses the typed numbers mean.
+''' </summary>
+''' <param name="book">The book's number.</param>
+''' <param name="n">The chapter, verse, end chapter and end verse as they were typed, or -1 for each one left
+''' out.</param>
+''' <param name="shown">The reference as it was typed, for messages.</param>
+''' <returns>The book, and the verse keys where the passage starts and ends.</returns>
 Private Function Resolve(ByVal book As Long, ByRef n() As Long, ByVal shown As String) As TRef
-    ' n holds chapter, verse, end chapter and end verse as they were typed, or -1.
     Dim out As TRef, chapter As Long, verse As Long, lastChapter As Long, lastVerse As Long
     chapter = n(1): verse = n(2): lastChapter = n(3): lastVerse = n(4)
     If InStr(ONE_CHAPTER, "|" & BookNames(book) & "|") > 0 And verse < 0 And lastChapter < 0 Then
@@ -94,8 +106,13 @@ Private Function Resolve(ByVal book As Long, ByRef n() As Long, ByVal shown As S
     Resolve = out
 End Function
 
+''' <summary>
+''' Finds where the book's name ends. Of its digits, only a leading 1 to 4 belongs to it, apart from a few names
+''' such as Psalm 151.
+''' </summary>
+''' <param name="text">The reference.</param>
+''' <returns>How many characters the name has.</returns>
 Private Function NameLength(ByVal text As String) As Long
-    ' How much of the text is the book's name. Only a leading 1 to 4 may be part of it.
     Dim at As Long, low As String, letter As String
     low = LCase$(text)
     If Left$(low, 9) = "psalm 151" Then NameLength = 9: Exit Function
@@ -111,6 +128,11 @@ Private Function NameLength(ByVal text As String) As Long
     NameLength = at - 1
 End Function
 
+''' <summary>
+''' Drops spaces and commas from the end of a book's name.
+''' </summary>
+''' <param name="name">The name as it was typed.</param>
+''' <returns>The name, or nothing if only a digit is left.</returns>
 Private Function TrimName(ByVal name As String) As String
     Do While Len(name) > 0
         If InStr(" ,", Right$(name, 1)) = 0 Then Exit Do
@@ -120,8 +142,12 @@ Private Function TrimName(ByVal name As String) As String
     TrimName = name
 End Function
 
+''' <summary>
+''' Drops the spaces around punctuation, so that "3 : 16 - 18" reads as "3:16-18".
+''' </summary>
+''' <param name="text">The numbers of a reference.</param>
+''' <returns>The numbers without those spaces.</returns>
 Private Function CloseUp(ByVal text As String) As String
-    ' Drops the spaces around punctuation, so "3 : 16 - 18" reads as "3:16-18".
     Dim mark As Variant, before As String
     Do
         before = text
@@ -132,8 +158,13 @@ Private Function CloseUp(ByVal text As String) As String
     CloseUp = text
 End Function
 
+''' <summary>
+''' Reads the numbers after a book's name: nothing, "3", "3:16", "3:16-18", "1:1-2:3", "1-2" or "1-2:3".
+''' </summary>
+''' <param name="text">The numbers, without spaces.</param>
+''' <param name="n">Receives the chapter, verse, end chapter and end verse, or -1 for each one left out.</param>
+''' <returns>False if they can't be read.</returns>
 Private Function ReadNumbers(ByVal text As String, ByRef n() As Long) As Boolean
-    ' Reads "", "3", "3:16", "3:16-18", "1:1-2:3", "1-2" and "1-2:3".
     Dim halves() As String, first() As String, last() As String, i As Long
     For i = 1 To 4
         n(i) = -1
@@ -159,10 +190,21 @@ Private Function ReadNumbers(ByVal text As String, ByRef n() As Long) As Boolean
     ReadNumbers = True
 End Function
 
+''' <summary>
+''' Tells whether a text is a number of one to three digits.
+''' </summary>
+''' <param name="text">The text.</param>
+''' <returns>True if it is.</returns>
 Private Function IsShortNumber(ByVal text As String) As Boolean
     IsShortNumber = (text Like "#") Or (text Like "##") Or (text Like "###")
 End Function
 
+''' <summary>
+''' Reduces a book's name to plain letters and digits, so that "First Samuel", "1st Samuel" and "I Samuel" are the
+''' same.
+''' </summary>
+''' <param name="name">The name as it was typed.</param>
+''' <returns>The key that the stored names are compared with.</returns>
 Public Function BookKey(ByVal name As String) As String
     Dim i As Long, letter As String, out As String
     name = LCase$(Fold(name))
@@ -176,6 +218,13 @@ Public Function BookKey(ByVal name As String) As String
     BookKey = out
 End Function
 
+''' <summary>
+''' Replaces a word such as "first" at the start of a name with its digit.
+''' </summary>
+''' <param name="name">The name, in lower case.</param>
+''' <param name="words">The words to replace, with commas between them.</param>
+''' <param name="digit">The digit to put there.</param>
+''' <returns>The name with the digit, or as it was.</returns>
 Private Function Ordinal(ByVal name As String, ByVal words As String, ByVal digit As String) As String
     Dim word As Variant
     For Each word In Split(words, ",")
@@ -187,8 +236,12 @@ Private Function Ordinal(ByVal name As String, ByVal words As String, ByVal digi
     Ordinal = name
 End Function
 
+''' <summary>
+''' Finds a book by its name, in English or Spanish. A longer beginning such as "Reve" works if only one book fits.
+''' </summary>
+''' <param name="name">The name or its beginning.</param>
+''' <returns>The book's number, or -1 if none or several fit.</returns>
 Public Function FindBook(ByVal name As String) As Long
-    ' The book's number, or -1. A longer beginning such as "Reve" works if only one book fits.
     Dim key As String, i As Long, hit As Long
     LoadData
     FindBook = -1
@@ -211,6 +264,11 @@ Public Function FindBook(ByVal name As String) As Long
     FindBook = hit
 End Function
 
+''' <summary>
+''' Puts a text in curly quotes.
+''' </summary>
+''' <param name="text">The text.</param>
+''' <returns>The text in quotes.</returns>
 Public Function Quoted(ByVal text As String) As String
     Quoted = ChrW(8220) & text & ChrW(8221)
 End Function

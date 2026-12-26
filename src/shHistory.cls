@@ -34,6 +34,11 @@
 
 Option Explicit
 
+''' <summary>
+''' Shows the entry that was double-clicked in the dialog. Rows without an entry behave as usual.
+''' </summary>
+''' <param name="Target">The cell that was double-clicked.</param>
+''' <param name="Cancel">Set to True, so that Excel doesn't start editing the cell.</param>
 Private Sub Worksheet_BeforeDoubleClick(ByVal Target As Range, Cancel As Boolean)
     If Target.Row < 5 Then Exit Sub
     If CStr(Me.Cells(Target.Row, 2).Value) = "" Then Exit Sub
